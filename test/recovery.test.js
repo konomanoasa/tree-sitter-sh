@@ -729,6 +729,41 @@ test("sh: function bodies become complete after recovery edits", () => {
   }
 });
 
+test("sh: a comment after a stray token keeps its words out of commands", () => {
+  for (const [name, contents, commentRange, commands] of [
+    ["stray-parenthesis", ") # rm -rf x\necho ok\n", "0:2-0:12", 1],
+    ["adjacent-hash", ")#c\necho ok\n", "0:1-0:3", 1],
+    ["after-separator", "echo a; ) # c\necho ok\n", "0:10-0:13", 2],
+    ["reserved-closer", "fi # c\necho ok\n", "0:3-0:6", 1],
+    ["pending-here-document", "cat <<E ) #c\nx\nE\n", "0:10-0:12", 1],
+    ["inside-backquotes", "echo `) # c` x\n", "0:8-0:11", 1],
+  ]) {
+    const output = runParse({
+      description: name,
+      mode: "recovery",
+      source: writeSource(`comment-after-stray-${name}`, contents),
+    }).output;
+    assertNodeCount(output, "comment", 1);
+    assertCstRange(output, commentRange, "comment");
+    assertOccurrenceCount(output, "simple_command", commands);
+  }
+});
+
+test("sh: a dropped comment boundary does not leak its context to the next line", () => {
+  const output = runParse({
+    description: "stale comment context",
+    mode: "recovery",
+    source: writeSource(
+      "stale-comment-context",
+      "fourth & && # x # y\n) # z\necho fin\n",
+    ),
+  }).output;
+  assertNodeCount(output, "comment", 2);
+  assertCstRange(output, "0:16-0:19", "comment");
+  assertCstRange(output, "1:2-1:5", "comment");
+  assertOccurrenceCount(output, "simple_command", 3);
+});
+
 test("sh: commands regain their public structure after command boundary errors", () => {
   for (const { name, initial, final, offset, replacement, stray = ";" } of [
     {

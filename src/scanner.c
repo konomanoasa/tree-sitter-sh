@@ -6824,7 +6824,22 @@ source_context_commit(struct Scanner *scanner, enum TokenType symbol) {
     case DOLLAR_SQ_CLOSE:
     case PARAMETER_CLOSE:
     case ARITHMETIC_EXPANSION_END:
+    case HERE_DOCUMENT_END_COMMIT:
+    case WORD_BRACKET_FALLBACK_END:
+    case ASSIGNMENT_BRACKET_FALLBACK_END:
+    case PARAMETER_BRACKET_FALLBACK_END:
       return source_context_pop(scanner);
+    case ARITHMETIC_LEFT_PARENTHESIS:
+    case ARITHMETIC_DYNAMIC_LEFT_PARENTHESIS:
+    case ARITHMETIC_SOURCE_LEFT_PARENTHESIS:
+      return source_context_pop(scanner) &&
+        source_context_push(scanner, symbol);
+    case COMMENT_BOUNDARY:
+    case TRAILING_COMMENT_BOUNDARY:
+      // Recovery may drop the boundary token but keep its scanner state, so a
+      // boundary inside an open comment context reuses that context.
+      return context_opener(scanner) == COMMENT_START ||
+        source_context_push(scanner, COMMENT_START);
     case BACKQUOTE_END:
       if (
         !source_context_pop_comment(scanner) || !source_context_pop(scanner)
@@ -6931,9 +6946,6 @@ static bool begin_lexical_emission(
     }
   }
   if (symbol == COMMENT_START) {
-    if (!source_context_push(scanner, COMMENT_START)) {
-      return false;
-    }
     scanner->source.stages[scanner->source.stage_count - 1].disabled = true;
   }
   return true;
@@ -7069,15 +7081,9 @@ static struct EmissionStep emit_source_run(
       step.accepted = false;
       break;
     }
-    bool removed_newline = lexer->lookahead == '\n' &&
-      removal_has_newline(cursor, (int64_t)step.cut);
     lexer->advance(lexer, false);
     step.cut += 1;
     lexer->mark_end(lexer);
-    if (removed_newline) {
-      step.symbol = REMOVED_NEWLINE;
-      break;
-    }
   } while (
     step.cut < remaining &&
     lexer->lookahead != '\\' &&
@@ -8228,6 +8234,13 @@ static bool recovery_word_context(const struct Scanner *scanner) {
     opener == DOLLAR_SQ_OPEN;
 }
 
+static bool recovery_shell_level(const struct Scanner *scanner) {
+  enum TokenType opener = context_opener(scanner);
+  return opener == TOKEN_COUNT ||
+    opener == COMMAND_OPEN ||
+    is_backquote_context(opener);
+}
+
 static bool recovery_parameter_is_quoted(const struct Scanner *scanner) {
   for (size_t index = scanner->context_count; index > 0; index -= 1) {
     enum TokenType opener = scanner->contexts[index - 1].opener;
@@ -8300,6 +8313,9 @@ select_recovery_symbols(const struct Scanner *scanner, bool *valid) {
     [WORD_TILDE_START] = true,
   };
   memcpy(valid, base_symbols, sizeof(base_symbols));
+  bool shell_level = recovery_shell_level(scanner);
+  valid[COMMENT_BOUNDARY] = shell_level;
+  valid[TRAILING_COMMENT_BOUNDARY] = shell_level;
   bool word_context = recovery_word_context(scanner);
   if (scanner->emission.active || !word_context) {
     return;
@@ -8354,6 +8370,13 @@ static bool classify_recovery_source(
 ) {
   if (recovery_word_context(scanner)) {
     return classify_logical_source(scanner, input, valid);
+  }
+  if (valid[COMMENT_BOUNDARY] || valid[TRAILING_COMMENT_BOUNDARY]) {
+    scan_horizontal_blanks(&input->lexer);
+    if (input->lexer.lookahead == '#') {
+      return classify_comment_boundary(&input->lexer, valid);
+    }
+    logical_rewind(input);
   }
   if (
     input->lexer.lookahead == '\n' && !has_startable_pending_document(scanner)
@@ -8596,25 +8619,14 @@ static bool scan_source(
   ) {
     enum TokenType symbol = (enum TokenType)input.lexer.result_symbol;
     lexer->result_symbol = (TSSymbol)symbol;
-    accepted = true;
-    if (is_arithmetic_context(symbol)) {
-      accepted =
-        source_context_pop(scanner) && source_context_push(scanner, symbol);
-    } else if (
-      symbol == HERE_DOCUMENT_END_COMMIT ||
-      symbol == WORD_BRACKET_FALLBACK_END ||
-      symbol == ASSIGNMENT_BRACKET_FALLBACK_END ||
-      symbol == PARAMETER_BRACKET_FALLBACK_END
-    ) {
-      accepted = source_context_pop(scanner);
-    }
-    if (
-      symbol < TOKEN_COUNT &&
-      LEXICAL_SOURCES[symbol].kind != LEXICAL_SOURCE_NONE
-    ) {
+    if (symbol >= TOKEN_COUNT) {
+      accepted = true;
+    } else if (LEXICAL_SOURCES[symbol].kind != LEXICAL_SOURCE_NONE) {
       accepted =
         begin_lexical_emission(scanner, &input, symbol, valid, recovering) &&
         track_bracket_fallback(scanner, &input, symbol, valid);
+    } else {
+      accepted = source_context_commit(scanner, symbol);
     }
   }
   accepted = accepted && !native.failed && !input.cursor.failed;

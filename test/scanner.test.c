@@ -4473,6 +4473,62 @@ static void test_source_context_growth_at_capacity_preserves_state(void) {
   clear_scanner(&scanner);
 }
 
+/* Tree-sitter drops an empty external token during recovery unless the
+   scanner state changes, so the boundary itself opens the comment context. */
+static void test_recovery_comment_boundary_opens_the_comment_context(void) {
+  const struct {
+    int32_t source[4];
+    size_t length;
+    enum TokenType opener;
+    enum TokenType expected;
+  } cases[] = {
+    {{' ', '#', 'c', '\n'}, 4, TOKEN_COUNT, COMMENT_BOUNDARY},
+    {{'#', 'c', '\n', 0}, 3, TOKEN_COUNT, COMMENT_BOUNDARY},
+    {{' ', '#', 'c', 0}, 3, TOKEN_COUNT, TRAILING_COMMENT_BOUNDARY},
+    {{' ', '#', 'c', '\n'}, 4, COMMAND_OPEN, COMMENT_BOUNDARY},
+    {{' ', '#', 'c', '\n'}, 4, BACKQUOTE_START, COMMENT_BOUNDARY},
+    {{' ', '#', 'c', '\n'}, 4, ARITHMETIC_LEFT_PARENTHESIS, TOKEN_COUNT},
+    {{' ', '#', 'c', '\n'}, 4, DQ_OPEN, TOKEN_COUNT},
+    {{' ', '#', 'c', '\n'}, 4, COMMENT_START, COMMENT_BOUNDARY},
+  };
+  for (size_t index = 0; index < ARRAY_LENGTH(cases); index += 1) {
+    // A boundary dropped by recovery leaves its context behind; a later
+    // boundary is scanned in a normal state and must not stack another.
+    bool stale = cases[index].opener == COMMENT_START;
+    bool valid[TOKEN_COUNT];
+    for (size_t token = 0; token < TOKEN_COUNT; token += 1) {
+      valid[token] = !stale;
+    }
+    valid[COMMENT_BOUNDARY] = true;
+    valid[TRAILING_COMMENT_BOUNDARY] = true;
+    struct Scanner scanner = {0};
+    assert(scanner_source_ready(&scanner));
+    if (cases[index].opener != TOKEN_COUNT) {
+      assert(source_context_push(&scanner, cases[index].opener));
+    }
+    size_t context_count = scanner.context_count;
+    struct MockLexer lexer;
+    init_mock_lexer(&lexer, cases[index].source, cases[index].length);
+    bool accepted =
+      tree_sitter_sh_external_scanner_scan(&scanner, &lexer.lexer, valid);
+    if (cases[index].expected == TOKEN_COUNT) {
+      assert(
+        !accepted ||
+        (lexer.lexer.result_symbol != COMMENT_BOUNDARY &&
+          lexer.lexer.result_symbol != TRAILING_COMMENT_BOUNDARY)
+      );
+      assert(context_opener(&scanner) != COMMENT_START);
+    } else {
+      assert(accepted);
+      assert(lexer.lexer.result_symbol == cases[index].expected);
+      assert(lexer.mark == 0);
+      assert(scanner.context_count == context_count + (stale ? 0 : 1));
+      assert(context_opener(&scanner) == COMMENT_START);
+    }
+    clear_scanner(&scanner);
+  }
+}
+
 #ifdef TREE_SITTER_REUSE_ALLOCATOR
 static void test_embedded_here_document_read_failures_terminate(void) {
   assert(reuse_live_allocations == 0);
@@ -4768,6 +4824,7 @@ int main(void) {
   test_saved_source_requires_a_begin_token();
   test_quote_context_commits_after_physical_punctuation();
   test_source_context_growth_at_capacity_preserves_state();
+  test_recovery_comment_boundary_opens_the_comment_context();
 #ifdef TREE_SITTER_REUSE_ALLOCATOR
   test_embedded_here_document_read_failures_terminate();
   test_delimiter_allocation_failures_preserve_state();
