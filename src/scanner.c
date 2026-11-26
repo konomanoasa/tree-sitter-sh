@@ -773,6 +773,18 @@ static bool accept_character(TSLexer *lexer, enum TokenType symbol) {
   return true;
 }
 
+static void skip_name(TSLexer *lexer) {
+  do {
+    lexer->advance(lexer, false);
+  } while (is_name_character(lexer->lookahead));
+}
+
+static void skip_decimal_digits(TSLexer *lexer) {
+  while (is_decimal_digit(lexer->lookahead)) {
+    lexer->advance(lexer, false);
+  }
+}
+
 static bool skip_escape_run(TSLexer *lexer) {
   size_t count = 0;
   while (lexer->lookahead == '\\') {
@@ -3267,14 +3279,8 @@ static bool scan_file_descriptor(TSLexer *lexer) {
     return false;
   }
 
+  skip_decimal_digits(lexer);
   lexer->mark_end(lexer);
-
-  while (is_decimal_digit(lexer->lookahead)) {
-    lexer->advance(lexer, false);
-  }
-
-  lexer->mark_end(lexer);
-
   if (lexer->lookahead != '<' && lexer->lookahead != '>') {
     return false;
   }
@@ -3289,14 +3295,10 @@ static struct SeparatorTarget scan_separator_target(TSLexer *lexer) {
   if (character == '<' || character == '>') {
     target.redirect = true;
   } else if (is_decimal_digit(character)) {
-    while (is_decimal_digit(lexer->lookahead)) {
-      lexer->advance(lexer, false);
-    }
+    skip_decimal_digits(lexer);
     target.redirect = lexer->lookahead == '<' || lexer->lookahead == '>';
   } else if (is_name_start_character(character)) {
-    do {
-      lexer->advance(lexer, false);
-    } while (is_name_character(lexer->lookahead));
+    skip_name(lexer);
     target.assignment = lexer->lookahead == '=';
   }
   return target;
@@ -3877,10 +3879,10 @@ static enum ArithmeticValidation embedded_push_dollar_group(
   if (command_context && lexer->lookahead == '(') {
     return skip_ambiguous_substitution(scanner, lexer);
   }
-  return embedded_push_frame(
+  return embedded_push_source(
            skip,
+           lexer,
            command_context ? ')' : '}',
-           command_context ? EMBEDDED_COMMAND_SUBSTITUTION : EMBEDDED_SOURCE,
            double_quoted
          )
     ? ARITHMETIC_VALIDATION_VALID
@@ -3893,10 +3895,7 @@ static enum ArithmeticValidation read_embedded_here_document_delimiter(
   bool strip_tabs,
   struct HereDocument *document
 ) {
-  while (is_horizontal_blank(lexer->lookahead)) {
-    lexer->advance(lexer, false);
-  }
-
+  scan_horizontal_blanks(lexer);
   enum DelimiterReadResult result =
     read_here_document_delimiter(lexer, scanner, strip_tabs, document);
   if (result == DELIMITER_READ_WORD) {
@@ -4347,9 +4346,7 @@ static enum ArithmeticValidation skip_embedded_construct(
 static bool skip_parameter_reference(TSLexer *lexer) {
   int32_t introducer = lexer->lookahead;
   if (is_name_start_character(introducer)) {
-    do {
-      lexer->advance(lexer, false);
-    } while (is_name_character(lexer->lookahead));
+    skip_name(lexer);
     return true;
   }
   if (
@@ -7342,9 +7339,7 @@ static bool lexical_name(TSLexer *lexer, enum TokenType symbol) {
   if (!is_name_start_character(lexer->lookahead)) {
     return false;
   }
-  do {
-    lexer->advance(lexer, false);
-  } while (is_name_character(lexer->lookahead));
+  skip_name(lexer);
   if (symbol == NAME_BEGIN && !is_token_delimiter(lexer)) {
     return false;
   }
@@ -7554,13 +7549,9 @@ static enum TokenType parameter_hash_symbol(TSLexer *lexer) {
   lexer->advance(lexer, false);
   int32_t character = lexer->lookahead;
   if (is_name_start_character(character)) {
-    do {
-      lexer->advance(lexer, false);
-    } while (is_name_character(lexer->lookahead));
+    skip_name(lexer);
   } else if (is_decimal_digit(character)) {
-    do {
-      lexer->advance(lexer, false);
-    } while (is_decimal_digit(lexer->lookahead));
+    skip_decimal_digits(lexer);
   } else if (is_special_parameter_character(character)) {
     lexer->advance(lexer, false);
   } else {
@@ -8201,9 +8192,7 @@ static bool classify_word_start(
     return false;
   }
   if (is_decimal_digit(input->lexer.lookahead)) {
-    do {
-      input->lexer.advance(&input->lexer, false);
-    } while (is_decimal_digit(input->lexer.lookahead));
+    skip_decimal_digits(&input->lexer);
     if (input->lexer.lookahead == '<' || input->lexer.lookahead == '>') {
       return false;
     }
@@ -8619,9 +8608,10 @@ static bool scan_source(
   ) {
     enum TokenType symbol = (enum TokenType)input.lexer.result_symbol;
     lexer->result_symbol = (TSSymbol)symbol;
-    if (symbol >= TOKEN_COUNT) {
-      accepted = true;
-    } else if (LEXICAL_SOURCES[symbol].kind != LEXICAL_SOURCE_NONE) {
+    if (
+      symbol < TOKEN_COUNT &&
+      LEXICAL_SOURCES[symbol].kind != LEXICAL_SOURCE_NONE
+    ) {
       accepted =
         begin_lexical_emission(scanner, &input, symbol, valid, recovering) &&
         track_bracket_fallback(scanner, &input, symbol, valid);
