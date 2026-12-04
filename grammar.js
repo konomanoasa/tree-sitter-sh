@@ -1968,6 +1968,8 @@ export default grammar({
     _arithmetic_source_expansion_start: ($) =>
       arithmeticExpansionStart($, $._arithmetic_source_left_parenthesis),
 
+    literal_prefix: ($) => lexical($, $._literal_prefix_begin),
+    number_digits: ($) => lexical($, $._number_digits_begin),
     arithmetic_expansion: ($) =>
       arithmeticExpansion(
         $,
@@ -2120,7 +2122,11 @@ export default grammar({
     parenthesized_arithmetic: ($) =>
       parenthesizedArithmetic($, $._arithmetic_assignment_expression),
 
-    arithmetic_number: ($) => lexical($, $._arithmetic_number_begin),
+    arithmetic_number: ($) =>
+      choice(
+        lexical($, $._arithmetic_number_begin),
+        seq(field("prefix", $.literal_prefix), $.number_digits),
+      ),
     arithmetic_variable: ($) => lexical($, $._arithmetic_variable_begin),
     arithmetic_source_fragment: ($) =>
       lexical($, $._arithmetic_source_fragment_begin),

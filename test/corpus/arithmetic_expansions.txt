@@ -201,7 +201,9 @@ printf "$((a = b += 2 ? b << 1 : ~b & 7))" "$((0x10 + 077 + (value * 3)))"
                         (arithmetic_expansion
                           expression: (arithmetic_binary_expression
                             left: (arithmetic_binary_expression
-                              left: (arithmetic_number)
+                              left: (arithmetic_number
+                                prefix: (literal_prefix)
+                                (number_digits))
                               operator: (arithmetic_operator)
                               right: (arithmetic_number))
                             operator: (arithmetic_operator)
@@ -4106,5 +4108,41 @@ echo $(("$x"+('1'+${y:-"2"})+$(printf '3')+`printf '4'`+$((1+"5"))))
                               (arithmetic_source_fragment)
                               (arithmetic_number)
                               (arithmetic_source_fragment)))))))))))))))
+  (linebreak
+    (newline_list)))
+
+==================
+Arithmetic numbers expose radix prefixes
+==================
+: $((0xff + 0XFE + 077))
+
+------------------
+
+(program
+  (complete_commands
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (simple_command
+                  (cmd_name
+                    (word
+                      (literal)))
+                  (cmd_suffix
+                    (word
+                      (arithmetic_expansion
+                        (arithmetic_binary_expression
+                          (arithmetic_binary_expression
+                            (arithmetic_number
+                              (literal_prefix)
+                              (number_digits))
+                            (arithmetic_operator)
+                            (arithmetic_number
+                              (literal_prefix)
+                              (number_digits)))
+                          (arithmetic_operator)
+                          (arithmetic_number)))))))))))))
   (linebreak
     (newline_list)))

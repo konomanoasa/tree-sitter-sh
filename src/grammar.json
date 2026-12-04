@@ -11321,6 +11321,38 @@
         }
       ]
     },
+    "literal_prefix": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "_literal_prefix_begin"
+        },
+        {
+          "type": "REPEAT1",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_literal_prefix_begin_piece"
+          }
+        }
+      ]
+    },
+    "number_digits": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "_number_digits_begin"
+        },
+        {
+          "type": "REPEAT1",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_number_digits_begin_piece"
+          }
+        }
+      ]
+    },
     "arithmetic_expansion": {
       "type": "CHOICE",
       "members": [
@@ -12855,18 +12887,40 @@
       ]
     },
     "arithmetic_number": {
-      "type": "SEQ",
+      "type": "CHOICE",
       "members": [
         {
-          "type": "SYMBOL",
-          "name": "_arithmetic_number_begin"
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "_arithmetic_number_begin"
+            },
+            {
+              "type": "REPEAT1",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_arithmetic_number_begin_piece"
+              }
+            }
+          ]
         },
         {
-          "type": "REPEAT1",
-          "content": {
-            "type": "SYMBOL",
-            "name": "_arithmetic_number_begin_piece"
-          }
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "prefix",
+              "content": {
+                "type": "SYMBOL",
+                "name": "literal_prefix"
+              }
+            },
+            {
+              "type": "SYMBOL",
+              "name": "number_digits"
+            }
+          ]
         }
       ]
     },
@@ -15789,6 +15843,22 @@
     {
       "type": "SYMBOL",
       "name": "_word_initial_literal_begin_whole"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_literal_prefix_begin"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_literal_prefix_begin_piece"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_number_digits_begin"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_number_digits_begin_piece"
     }
   ],
   "inline": [],

@@ -523,7 +523,28 @@
   {
     "type": "arithmetic_number",
     "named": true,
-    "fields": {}
+    "fields": {
+      "prefix": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "literal_prefix",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "number_digits",
+          "named": true
+        }
+      ]
+    }
   },
   {
     "type": "arithmetic_operator",
@@ -2082,6 +2103,11 @@
     "fields": {}
   },
   {
+    "type": "literal_prefix",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "name",
     "named": true,
     "fields": {}
@@ -2104,6 +2130,11 @@
         }
       ]
     }
+  },
+  {
+    "type": "number_digits",
+    "named": true,
+    "fields": {}
   },
   {
     "type": "or_if",

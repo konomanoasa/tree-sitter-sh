@@ -7361,12 +7361,17 @@ static bool lexical_arithmetic_word(TSLexer *lexer, const bool *valid) {
   if (!is_name_character(lexer->lookahead)) {
     return false;
   }
+  enum TokenType prefix = TOKEN_COUNT;
   int state = DYNAMIC_LEX_START;
   do {
     if (state >= 0) {
       state = dynamic_arithmetic_lex((uint8_t)state, lexer->lookahead);
     }
     lexer->advance(lexer, false);
+    if (state == DYNAMIC_LEX_HEX_PREFIX) {
+      prefix = LITERAL_PREFIX_BEGIN;
+      lexer->mark_end(lexer);
+    }
   } while (is_name_character(lexer->lookahead));
   uint16_t token = state >= 0 ? dynamic_arithmetic_token((uint8_t)state) : 0;
   enum TokenType symbol = token == (1u << DYNAMIC_ARITHMETIC_NAME)
@@ -7374,6 +7379,10 @@ static bool lexical_arithmetic_word(TSLexer *lexer, const bool *valid) {
     : token == (1u << DYNAMIC_ARITHMETIC_NUMBER)
     ? ARITHMETIC_NUMBER_BEGIN
     : ARITHMETIC_SOURCE_FRAGMENT_BEGIN;
+  if (symbol == ARITHMETIC_NUMBER_BEGIN && prefix != TOKEN_COUNT) {
+    lexer->result_symbol = (TSSymbol)prefix;
+    return valid[prefix];
+  }
   if (!valid[symbol]) {
     return false;
   }
@@ -7583,6 +7592,14 @@ static bool lexical_classify(struct LogicalLexer *input, const bool *valid) {
       return true;
     }
     logical_rewind(input);
+  }
+  if (valid[NUMBER_DIGITS_BEGIN] && is_name_character(lexer->lookahead)) {
+    do {
+      lexer->advance(lexer, false);
+    } while (is_name_character(lexer->lookahead));
+    lexer->mark_end(lexer);
+    lexer->result_symbol = NUMBER_DIGITS_BEGIN;
+    return true;
   }
   if (
     (valid[ARITHMETIC_NUMBER_BEGIN] ||

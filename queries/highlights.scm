@@ -53,9 +53,16 @@
 (comment_text) @comment
 
 [
-  (arithmetic_number)
+  (arithmetic_number
+    !prefix)
   (io_number)
 ] @number
+
+(arithmetic_number
+  [
+    (literal_prefix)
+    (number_digits)
+  ] @number)
 
 [
   (arithmetic_variable)
