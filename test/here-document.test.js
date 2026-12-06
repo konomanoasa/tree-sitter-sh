@@ -434,7 +434,15 @@ for (const { name, source, suffix, endingCount, initialEndings = 0 } of [
   });
 }
 
-for (const { name, prefix, suffix = "`\necho after\n", ending, count = 1 } of [
+for (const {
+  name,
+  prefix,
+  suffix = "`\necho after\n",
+  ending,
+  count = 1,
+  initialEndings = 0,
+  enclosingNode,
+} of [
   { name: "unquoted body", prefix: "x=`cat <<E\nBODY", ending: "\nE\n" },
   { name: "quoted body", prefix: "x=`cat <<'E'\n${x", ending: "\nE\n" },
   { name: "empty delimiter", prefix: "x=`cat <<''\nBODY", ending: "\n\n" },
@@ -458,6 +466,23 @@ for (const { name, prefix, suffix = "`\necho after\n", ending, count = 1 } of [
     prefix: "echo [`cat <<E\nBODY",
     suffix: "`]\necho after\n",
     ending: "\nE\n",
+    enclosingNode: "pattern_bracket_source",
+  },
+  {
+    name: "bracket with queued inner bodies and a pending outer body",
+    prefix: "[$(cat <<OUT; echo `cat <<E <<F\nx\n",
+    suffix: "`\n)]\nOUT\n)]\necho after\n",
+    ending: "E\ny\nF\n",
+    count: 3,
+    initialEndings: 1,
+    enclosingNode: "pattern_bracket_source",
+  },
+  {
+    name: "command substitution after arithmetic fallback",
+    prefix: ": $((echo `cat <<E\nx\n",
+    suffix: "`); echo b)\necho after\n",
+    ending: "E\n",
+    enclosingNode: "command_substitution",
   },
   {
     name: "arithmetic",
@@ -491,6 +516,7 @@ for (const { name, prefix, suffix = "`\necho after\n", ending, count = 1 } of [
       insert,
     )) {
       assertNodeCount(output, "here_document_end", count);
+      if (enclosingNode) assertNodeCount(output, enclosingNode, 1);
     }
     for (const output of assertIncrementalEqualsFresh(
       final,
@@ -498,7 +524,8 @@ for (const { name, prefix, suffix = "`\necho after\n", ending, count = 1 } of [
       `${name}-undo`,
       remove,
     )) {
-      assertNodeCount(output, "here_document_end", 0);
+      assertNodeCount(output, "here_document_end", initialEndings);
+      if (enclosingNode) assertNodeCount(output, enclosingNode, 1);
       const row = (prefix + suffix).split("\n").length - 2;
       assertCstRange(output, `${row}:0-${row}:10`, "command: complete_command");
       if (name === "delimiter without newline") {

@@ -67,6 +67,33 @@ test("sh: embedded backquote case closers preserve enclosing arithmetic and patt
   }
 });
 
+test("sh: an unterminated case in an embedded backquote does not capture later parentheses", () => {
+  for (const [name, inner] of [
+    ["subject", "case x"],
+    ["in", "case x in"],
+    ["pattern", "case x in y"],
+    ["body", "case x in y) :"],
+  ]) {
+    const substitution = `$(\`${inner}\`; (:))`;
+    const bracket = parseRecovery(
+      writeSource(`open-case-${name}-bracket`, `: [${substitution}]\n`),
+    );
+    assertOccurrenceCount(bracket, "pattern_bracket_source", 1);
+    assertOccurrenceCount(bracket, "command_substitution_body", 1);
+    assertOccurrenceCount(bracket, "subshell", 1);
+
+    const fallback = parseRecovery(
+      writeSource(
+        `open-case-${name}-fallback`,
+        `: $((: ${substitution}); :)\n`,
+      ),
+    );
+    assertNotContains(fallback, "arithmetic_expansion");
+    assertOccurrenceCount(fallback, "command_substitution_body", 2);
+    assertOccurrenceCount(fallback, "subshell", 2);
+  }
+});
+
 test("sh: nested backquotes preserve arithmetic classification across edits", () => {
   for (const [name, initialBody, finalBody, initialKind, finalKind] of [
     [

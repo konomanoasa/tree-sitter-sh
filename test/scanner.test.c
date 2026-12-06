@@ -4529,6 +4529,63 @@ static void test_recovery_comment_boundary_opens_the_comment_context(void) {
   }
 }
 
+/* Recovery can reach a closing backquote while constructs opened in its body
+   are still open: the boundary ends them together with the backquote. */
+static void test_backquote_end_closes_constructs_left_open_in_its_body(void) {
+  for (size_t outer = 0; outer < 2; outer += 1) {
+    struct Scanner scanner = {0};
+    assert(scanner_source_ready(&scanner));
+    if (outer == 1) {
+      assert(
+        append_pending_document(&scanner, make_document("OUT", false, false))
+      );
+      assert(activate_startable_pending_documents(&scanner));
+      assert(source_context_push(&scanner, HERE_DOCUMENT_BODY_START));
+    }
+    assert(source_context_push(&scanner, COMMAND_OPEN));
+    scanner.substitution_depth = 1;
+    assert(
+      append_pending_document(&scanner, make_document("KEPT", false, false))
+    );
+    size_t context_count = scanner.context_count;
+    size_t stage_count = scanner.source.stage_count;
+
+    assert(source_context_push(&scanner, BACKQUOTE_START));
+    assert(source_context_push(&scanner, COMMAND_OPEN));
+    assert(source_context_push(&scanner, COMMAND_OPEN));
+    scanner.substitution_depth = 3;
+    assert(
+      append_pending_document(&scanner, make_document("INNER", false, false))
+    );
+    assert(activate_startable_pending_documents(&scanner));
+    assert(scanner.suspended_frame_count == outer);
+    assert(source_context_push(&scanner, HERE_DOCUMENT_BODY_START));
+    assert(source_context_push(&scanner, COMMAND_OPEN));
+    scanner.substitution_depth = 4;
+    assert(
+      append_pending_document(&scanner, make_document("DROPPED", false, false))
+    );
+
+    const int32_t source[] = {'`', '\n'};
+    assert_source_step(&scanner, source, 2, BACKQUOTE_END, 0);
+    assert(scanner.context_count == context_count + 4);
+    assert_source_step(&scanner, source, 2, BACKQUOTE_END_CHARACTER, 1);
+    assert(scanner.context_count == context_count);
+    assert(context_opener(&scanner) == COMMAND_OPEN);
+    assert(scanner.source.stage_count == stage_count);
+    assert(scanner.backquote_depth == 0);
+    assert(scanner.substitution_depth == 1);
+    assert(scanner.suspended_frame_count == 0);
+    assert(scanner.active_frame.count == outer);
+    if (outer == 1) {
+      assert_document(&scanner.active_frame.documents[0], "OUT", false, false);
+    }
+    assert(scanner.pending_count == 1);
+    assert_document(&scanner.pending_documents[0], "KEPT", false, false);
+    clear_scanner(&scanner);
+  }
+}
+
 #ifdef TREE_SITTER_REUSE_ALLOCATOR
 static void test_embedded_here_document_read_failures_terminate(void) {
   assert(reuse_live_allocations == 0);
@@ -4825,6 +4882,7 @@ int main(void) {
   test_quote_context_commits_after_physical_punctuation();
   test_source_context_growth_at_capacity_preserves_state();
   test_recovery_comment_boundary_opens_the_comment_context();
+  test_backquote_end_closes_constructs_left_open_in_its_body();
 #ifdef TREE_SITTER_REUSE_ALLOCATOR
   test_embedded_here_document_read_failures_terminate();
   test_delimiter_allocation_failures_preserve_state();

@@ -764,6 +764,29 @@ test("sh: a dropped comment boundary does not leak its context to the next line"
   assertOccurrenceCount(output, "simple_command", 3);
 });
 
+test("sh: a closing backquote ends the constructs left open in its body", () => {
+  for (const [name, inner] of [
+    ["command-substitution", "echo $(cat"],
+    ["nested-command-substitution", "echo $(echo $(cat"],
+    ["arithmetic", "echo $((1+"],
+    ["double-quoted-command-substitution", 'echo "$(cat'],
+    ["command-substitution-in-here-document", "cat <<E\n$(cat\n"],
+    ["here-document-in-command-substitution", "echo $(cat <<E\nbody\n"],
+  ]) {
+    const output = runParse({
+      description: name,
+      mode: "recovery",
+      source: writeSource(
+        `open-in-backquote-${name}`,
+        `cat <<F \`${inner}\`\nf\nF\necho \`echo y\` \\\`z\\\`\n`,
+      ),
+    }).output;
+    assertNodeCount(output, "here_document_end", 1);
+    assertNodeCount(output, "backquote_substitution", 2);
+    assertNodeCount(output, "escaped_character", 2);
+  }
+});
+
 test("sh: commands regain their public structure after command boundary errors", () => {
   for (const { name, initial, final, offset, replacement, stray = ";" } of [
     {

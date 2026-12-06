@@ -3370,6 +3370,58 @@ after
 3:5  - 4:0          "\n"
 
 ==================
+a leading tab before a continuation starts the here-document ending
+:cst
+==================
+cat <<-E
+	\
+E
+E
+
+------------------
+
+0:0 - 4:0   program
+0:0 - 3:1     commands: complete_commands
+0:0 - 0:8       command: complete_command
+0:0 - 0:8         body: list
+0:0 - 0:8           and_or: and_or
+0:0 - 0:8             pipeline: pipeline
+0:0 - 0:8               sequence: pipe_sequence
+0:0 - 0:8                 command: command
+0:0 - 0:8                   body: simple_command
+0:0 - 0:3                     name: cmd_name
+0:0 - 0:3                       word
+0:0 - 0:3                         literal `cat`
+0:3 - 0:8                     suffix: cmd_suffix
+0:4 - 0:8                       redirect: io_redirect
+0:4 - 0:8                         body: io_here
+0:4 - 0:7                           operator: dlessdash `<<-`
+0:7 - 0:8                           end: here_end
+0:7 - 0:8                             word: word
+0:7 - 0:8                               here_end_text `E`
+0:8 - 3:0       separator: newline_list
+0:8 - 3:0         here_document_sequence
+0:8 - 1:0           line_end: here_document_line_end
+0:8 - 0:9             `\n`
+1:0 - 3:0           document: here_document
+1:0 - 3:0             end: here_document_end
+1:1 - 1:2               line_continuation `\\`
+2:0 - 2:1               here_document_end_text `E`
+3:0 - 3:1       command: complete_command
+3:0 - 3:1         body: list
+3:0 - 3:1           and_or: and_or
+3:0 - 3:1             pipeline: pipeline
+3:0 - 3:1               sequence: pipe_sequence
+3:0 - 3:1                 command: command
+3:0 - 3:1                   body: simple_command
+3:0 - 3:1                     name: cmd_name
+3:0 - 3:1                       word
+3:0 - 3:1                         literal `E`
+3:1 - 4:0     trailing: linebreak
+3:1 - 4:0       newline_list
+3:1 - 4:0         "\n"
+
+==================
 terminator quoted stripped tabs
 :cst
 ==================
@@ -4246,33 +4298,33 @@ echo [`cat <<''
                       (literal)))
                   (cmd_suffix
                     (word
-                      (literal)
-                      (backquote_substitution
-                        (backquote_substitution_body
-                          (complete_commands
-                            (complete_command
-                              (list
-                                (and_or
-                                  (pipeline
-                                    (pipe_sequence
-                                      (command
-                                        (simple_command
-                                          (cmd_name
-                                            (word
-                                              (literal)))
-                                          (cmd_suffix
-                                            (io_redirect
-                                              (io_here
-                                                (dless)
-                                                (here_end
-                                                  (word
-                                                    (here_end_text))))))))))))))
-                          (linebreak
-                            (newline_list
-                              (here_document_sequence
-                                (here_document_line_end)
-                                (here_document))))))
-                      (literal)))))))))))
+                      (pattern_bracket_source
+                        (pattern_bracket_members_source
+                          (backquote_substitution
+                            (backquote_substitution_body
+                              (complete_commands
+                                (complete_command
+                                  (list
+                                    (and_or
+                                      (pipeline
+                                        (pipe_sequence
+                                          (command
+                                            (simple_command
+                                              (cmd_name
+                                                (word
+                                                  (literal)))
+                                              (cmd_suffix
+                                                (io_redirect
+                                                  (io_here
+                                                    (dless)
+                                                    (here_end
+                                                      (word
+                                                        (here_end_text))))))))))))))
+                              (linebreak
+                                (newline_list
+                                  (here_document_sequence
+                                    (here_document_line_end)
+                                    (here_document))))))))))))))))))
   (linebreak
     (newline_list)))
 
@@ -4353,35 +4405,35 @@ x
                       (literal)))
                   (cmd_suffix
                     (word
-                      (literal)
-                      (backquote_substitution
-                        (backquote_substitution_body
-                          (complete_commands
-                            (complete_command
-                              (list
-                                (and_or
-                                  (pipeline
-                                    (pipe_sequence
-                                      (command
-                                        (simple_command
-                                          (cmd_name
-                                            (word
-                                              (literal)))
-                                          (cmd_suffix
-                                            (io_redirect
-                                              (io_here
-                                                (dless)
-                                                (here_end
-                                                  (word
-                                                    (here_end_text))))))))))))))
-                          (linebreak
-                            (newline_list
-                              (here_document_sequence
-                                (here_document_line_end)
-                                (here_document
-                                  (quoted_here_document_body
-                                    (quoted_here_document_text))))))))
-                      (literal)))))))))))
+                      (pattern_bracket_source
+                        (pattern_bracket_members_source
+                          (backquote_substitution
+                            (backquote_substitution_body
+                              (complete_commands
+                                (complete_command
+                                  (list
+                                    (and_or
+                                      (pipeline
+                                        (pipe_sequence
+                                          (command
+                                            (simple_command
+                                              (cmd_name
+                                                (word
+                                                  (literal)))
+                                              (cmd_suffix
+                                                (io_redirect
+                                                  (io_here
+                                                    (dless)
+                                                    (here_end
+                                                      (word
+                                                        (here_end_text))))))))))))))
+                              (linebreak
+                                (newline_list
+                                  (here_document_sequence
+                                    (here_document_line_end)
+                                    (here_document
+                                      (quoted_here_document_body
+                                        (quoted_here_document_text))))))))))))))))))))
   (linebreak
     (newline_list)))
 
@@ -4464,35 +4516,35 @@ X`]
                       (literal)))
                   (cmd_suffix
                     (word
-                      (literal)
-                      (backquote_substitution
-                        (backquote_substitution_body
-                          (complete_commands
-                            (complete_command
-                              (list
-                                (and_or
-                                  (pipeline
-                                    (pipe_sequence
-                                      (command
-                                        (simple_command
-                                          (cmd_name
-                                            (word
-                                              (literal)))
-                                          (cmd_suffix
-                                            (io_redirect
-                                              (io_here
-                                                (dless)
-                                                (here_end
-                                                  (word
-                                                    (here_end_text))))))))))))))
-                          (linebreak
-                            (newline_list
-                              (here_document_sequence
-                                (here_document_line_end)
-                                (here_document
-                                  (here_document_body
-                                    (here_document_text))))))))
-                      (literal)))))))))))
+                      (pattern_bracket_source
+                        (pattern_bracket_members_source
+                          (backquote_substitution
+                            (backquote_substitution_body
+                              (complete_commands
+                                (complete_command
+                                  (list
+                                    (and_or
+                                      (pipeline
+                                        (pipe_sequence
+                                          (command
+                                            (simple_command
+                                              (cmd_name
+                                                (word
+                                                  (literal)))
+                                              (cmd_suffix
+                                                (io_redirect
+                                                  (io_here
+                                                    (dless)
+                                                    (here_end
+                                                      (word
+                                                        (here_end_text))))))))))))))
+                              (linebreak
+                                (newline_list
+                                  (here_document_sequence
+                                    (here_document_line_end)
+                                    (here_document
+                                      (here_document_body
+                                        (here_document_text))))))))))))))))))))
   (linebreak
     (newline_list)))
 
