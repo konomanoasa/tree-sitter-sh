@@ -1,5 +1,5 @@
 ==================
-here-documents attach to compound commands and function bodies
+Here-documents attach to compound commands and function bodies
 ==================
 
 (:) <<OUTER
@@ -11,7 +11,7 @@ inside
 INNER
 }
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -93,7 +93,637 @@ INNER
     (newline_list)))
 
 ==================
-dollar and backquote substitutions reuse the command hierarchy
+A resumed here-document separates further body commands
+==================
+
+cat <<E
+$(cat <<X
+inner
+X
+a
+b)
+E
+
+---
+
+(program
+  (linebreak
+    (newline_list))
+  (complete_commands
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (simple_command
+                  (cmd_name
+                    (word
+                      (literal)))
+                  (cmd_suffix
+                    (io_redirect
+                      (io_here
+                        (dless)
+                        (here_end
+                          (word
+                            (here_end_text))))))))))))))
+  (linebreak
+    (newline_list
+      (here_document_sequence
+        (here_document_line_end)
+        (here_document
+          (here_document_body
+            (command_substitution
+              (command_substitution_body
+                (complete_commands
+                  (complete_command
+                    (list
+                      (and_or
+                        (pipeline
+                          (pipe_sequence
+                            (command
+                              (simple_command
+                                (cmd_name
+                                  (word
+                                    (literal)))
+                                (cmd_suffix
+                                  (io_redirect
+                                    (io_here
+                                      (dless)
+                                      (here_end
+                                        (word
+                                          (here_end_text)))))))))))))
+                  (newline_list
+                    (here_document_sequence
+                      (here_document_line_end)
+                      (here_document
+                        (here_document_body
+                          (here_document_text))
+                        (here_document_end
+                          (here_document_end_text)))))
+                  (complete_command
+                    (list
+                      (and_or
+                        (pipeline
+                          (pipe_sequence
+                            (command
+                              (simple_command
+                                (cmd_name
+                                  (word
+                                    (literal))))))))))
+                  (newline_list)
+                  (complete_command
+                    (list
+                      (and_or
+                        (pipeline
+                          (pipe_sequence
+                            (command
+                              (simple_command
+                                (cmd_name
+                                  (word
+                                    (literal))))))))))))))
+          (here_document_end
+            (here_document_end_text)))))))
+
+==================
+Substitution documents start inside and enclosing documents after it
+==================
+
+cmd <<A $(y <<B
+b
+B
+)
+a
+A
+
+---
+
+(program
+  (linebreak
+    (newline_list))
+  (complete_commands
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (simple_command
+                  (cmd_name
+                    (word
+                      (literal)))
+                  (cmd_suffix
+                    (io_redirect
+                      (io_here
+                        (dless)
+                        (here_end
+                          (word
+                            (here_end_text)))))
+                    (word
+                      (command_substitution
+                        (command_substitution_body
+                          (complete_commands
+                            (complete_command
+                              (list
+                                (and_or
+                                  (pipeline
+                                    (pipe_sequence
+                                      (command
+                                        (simple_command
+                                          (cmd_name
+                                            (word
+                                              (literal)))
+                                          (cmd_suffix
+                                            (io_redirect
+                                              (io_here
+                                                (dless)
+                                                (here_end
+                                                  (word
+                                                    (here_end_text))))))))))))))
+                          (linebreak
+                            (newline_list
+                              (here_document_sequence
+                                (here_document_line_end)
+                                (here_document
+                                  (here_document_body
+                                    (here_document_text))
+                                  (here_document_end
+                                    (here_document_end_text))))))))))))))))))
+  (linebreak
+    (newline_list
+      (here_document_sequence
+        (here_document_line_end)
+        (here_document
+          (here_document_body
+            (here_document_text))
+          (here_document_end
+            (here_document_end_text)))))))
+
+==================
+A here-document declared inside a substitution closed on its line never starts
+==================
+
+x=$(cat <<EOF)
+hi
+EOF
+
+---
+
+(program
+  leading: (linebreak
+    (newline_list))
+  commands: (complete_commands
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  prefix: (cmd_prefix
+                    assignment: (assignment_word
+                      name: (variable_name)
+                      value: (assignment_value
+                        (command_substitution
+                          body: (command_substitution_body
+                            (complete_commands
+                              command: (complete_command
+                                body: (list
+                                  and_or: (and_or
+                                    pipeline: (pipeline
+                                      sequence: (pipe_sequence
+                                        command: (command
+                                          body: (simple_command
+                                            name: (cmd_name
+                                              (word
+                                                (literal)))
+                                            suffix: (cmd_suffix
+                                              redirect: (io_redirect
+                                                body: (io_here
+                                                  operator: (dless)
+                                                  end: (here_end
+                                                    word: (word
+                                                      (here_end_text))))))))))))))))))))))))))
+    separator: (newline_list)
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  name: (cmd_name
+                    (word
+                      (literal))))))))))
+    separator: (newline_list)
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  name: (cmd_name
+                    (word
+                      (literal)))))))))))
+  trailing: (linebreak
+    (newline_list)))
+
+==================
+An outer here-document keeps its body after an inner substitution declaration is discarded
+==================
+
+cat <<A $(cat <<B)
+x
+A
+
+---
+
+(program
+  leading: (linebreak
+    (newline_list))
+  commands: (complete_commands
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  name: (cmd_name
+                    (word
+                      (literal)))
+                  suffix: (cmd_suffix
+                    redirect: (io_redirect
+                      body: (io_here
+                        operator: (dless)
+                        end: (here_end
+                          word: (word
+                            (here_end_text)))))
+                    word: (word
+                      (command_substitution
+                        body: (command_substitution_body
+                          (complete_commands
+                            command: (complete_command
+                              body: (list
+                                and_or: (and_or
+                                  pipeline: (pipeline
+                                    sequence: (pipe_sequence
+                                      command: (command
+                                        body: (simple_command
+                                          name: (cmd_name
+                                            (word
+                                              (literal)))
+                                          suffix: (cmd_suffix
+                                            redirect: (io_redirect
+                                              body: (io_here
+                                                operator: (dless)
+                                                end: (here_end
+                                                  word: (word
+                                                    (here_end_text))))))))))))))))))))))))))
+  trailing: (linebreak
+    (newline_list
+      (here_document_sequence
+        line_end: (here_document_line_end)
+        document: (here_document
+          body: (here_document_body
+            (here_document_text))
+          end: (here_document_end
+            (here_document_end_text)))))))
+
+==================
+A delimiter substitution may declare a here-document that never starts
+==================
+
+cat <<E$(cat <<F)
+x
+E$(cat <<F)
+
+---
+
+(program
+  leading: (linebreak
+    (newline_list))
+  commands: (complete_commands
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  name: (cmd_name
+                    (word
+                      (literal)))
+                  suffix: (cmd_suffix
+                    redirect: (io_redirect
+                      body: (io_here
+                        operator: (dless)
+                        end: (here_end
+                          word: (word
+                            (here_end_text))))))))))))))
+  trailing: (linebreak
+    (newline_list
+      (here_document_sequence
+        line_end: (here_document_line_end)
+        document: (here_document
+          body: (here_document_body
+            (here_document_text))
+          end: (here_document_end
+            (here_document_end_text)))))))
+
+==================
+A here-document declared inside a subshell of a substitution starts at the substitution's next newline
+==================
+
+x=$( (cat <<F)
+body
+F
+)
+
+---
+
+(program
+  leading: (linebreak
+    (newline_list))
+  commands: (complete_commands
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  prefix: (cmd_prefix
+                    assignment: (assignment_word
+                      name: (variable_name)
+                      value: (assignment_value
+                        (command_substitution
+                          body: (command_substitution_body
+                            (complete_commands
+                              command: (complete_command
+                                body: (list
+                                  and_or: (and_or
+                                    pipeline: (pipeline
+                                      sequence: (pipe_sequence
+                                        command: (command
+                                          body: (compound_command
+                                            (subshell
+                                              body: (compound_list
+                                                body: (term
+                                                  and_or: (and_or
+                                                    pipeline: (pipeline
+                                                      sequence: (pipe_sequence
+                                                        command: (command
+                                                          body: (simple_command
+                                                            name: (cmd_name
+                                                              (word
+                                                                (literal)))
+                                                            suffix: (cmd_suffix
+                                                              redirect: (io_redirect
+                                                                body: (io_here
+                                                                  operator: (dless)
+                                                                  end: (here_end
+                                                                    word: (word
+                                                                      (here_end_text))))))))))))))))))))))
+                            (linebreak
+                              (newline_list
+                                (here_document_sequence
+                                  line_end: (here_document_line_end)
+                                  document: (here_document
+                                    body: (here_document_body
+                                      (here_document_text))
+                                    end: (here_document_end
+                                      (here_document_end_text)))))))))))))))))))
+  trailing: (linebreak
+    (newline_list)))
+
+==================
+A delimiter prefix followed by a parenthesis remains here-document body text
+==================
+: $(cat <<E
+E)
+E
+)
+
+---
+
+(program
+  commands: (complete_commands
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  name: (cmd_name
+                    (word
+                      (literal)))
+                  suffix: (cmd_suffix
+                    word: (word
+                      (command_substitution
+                        body: (command_substitution_body
+                          (complete_commands
+                            command: (complete_command
+                              body: (list
+                                and_or: (and_or
+                                  pipeline: (pipeline
+                                    sequence: (pipe_sequence
+                                      command: (command
+                                        body: (simple_command
+                                          name: (cmd_name
+                                            (word
+                                              (literal)))
+                                          suffix: (cmd_suffix
+                                            redirect: (io_redirect
+                                              body: (io_here
+                                                operator: (dless)
+                                                end: (here_end
+                                                  word: (word
+                                                    (here_end_text))))))))))))))
+                          (linebreak
+                            (newline_list
+                              (here_document_sequence
+                                line_end: (here_document_line_end)
+                                document: (here_document
+                                  body: (here_document_body
+                                    (here_document_text))
+                                  end: (here_document_end
+                                    (here_document_end_text))))))))))))))))))
+  trailing: (linebreak
+    (newline_list)))
+
+==================
+A nested substitution can suspend and resume an outer here-document
+==================
+
+cat <<OUTER
+before
+$(cat <<INNER
+inside
+INNER
+)
+after
+OUTER
+
+---
+
+(program
+  leading: (linebreak
+    (newline_list))
+  commands: (complete_commands
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  name: (cmd_name
+                    (word
+                      (literal)))
+                  suffix: (cmd_suffix
+                    redirect: (io_redirect
+                      body: (io_here
+                        operator: (dless)
+                        end: (here_end
+                          word: (word
+                            (here_end_text))))))))))))))
+  trailing: (linebreak
+    (newline_list
+      (here_document_sequence
+        line_end: (here_document_line_end)
+        document: (here_document
+          body: (here_document_body
+            (here_document_text)
+            (command_substitution
+              body: (command_substitution_body
+                (complete_commands
+                  command: (complete_command
+                    body: (list
+                      and_or: (and_or
+                        pipeline: (pipeline
+                          sequence: (pipe_sequence
+                            command: (command
+                              body: (simple_command
+                                name: (cmd_name
+                                  (word
+                                    (literal)))
+                                suffix: (cmd_suffix
+                                  redirect: (io_redirect
+                                    body: (io_here
+                                      operator: (dless)
+                                      end: (here_end
+                                        word: (word
+                                          (here_end_text))))))))))))))
+                (linebreak
+                  (newline_list
+                    (here_document_sequence
+                      line_end: (here_document_line_end)
+                      document: (here_document
+                        body: (here_document_body
+                          (here_document_text))
+                        end: (here_document_end
+                          (here_document_end_text))))))))
+            (here_document_text))
+          end: (here_document_end
+            (here_document_end_text)))))))
+
+==================
+Here escape final
+:cst
+==================
+echo $(cat <<E) x
+body
+E
+
+---
+
+0:0  - 3:0    program
+0:0  - 2:1      commands: complete_commands
+0:0  - 0:17       command: complete_command
+0:0  - 0:17         body: list
+0:0  - 0:17           and_or: and_or
+0:0  - 0:17             pipeline: pipeline
+0:0  - 0:17               sequence: pipe_sequence
+0:0  - 0:17                 command: command
+0:0  - 0:17                   body: simple_command
+0:0  - 0:4                      name: cmd_name
+0:0  - 0:4                        word
+0:0  - 0:4                          literal `echo`
+0:4  - 0:17                     suffix: cmd_suffix
+0:5  - 0:15                       word: word
+0:5  - 0:15                         command_substitution
+0:5  - 0:6                            "$"
+0:6  - 0:7                            "("
+0:7  - 0:14                           body: command_substitution_body
+0:7  - 0:14                             complete_commands
+0:7  - 0:14                               command: complete_command
+0:7  - 0:14                                 body: list
+0:7  - 0:14                                   and_or: and_or
+0:7  - 0:14                                     pipeline: pipeline
+0:7  - 0:14                                       sequence: pipe_sequence
+0:7  - 0:14                                         command: command
+0:7  - 0:14                                           body: simple_command
+0:7  - 0:10                                             name: cmd_name
+0:7  - 0:10                                               word
+0:7  - 0:10                                                 literal `cat`
+0:10 - 0:14                                             suffix: cmd_suffix
+0:11 - 0:14                                               redirect: io_redirect
+0:11 - 0:14                                                 body: io_here
+0:11 - 0:13                                                   operator: dless `<<`
+0:13 - 0:14                                                   end: here_end
+0:13 - 0:14                                                     word: word
+0:13 - 0:14                                                       here_end_text `E`
+0:14 - 0:15                           ")"
+0:16 - 0:17                       word: word
+0:16 - 0:17                         literal `x`
+0:17 - 1:0        separator: newline_list
+0:17 - 1:0          "\n"
+1:0  - 1:4        command: complete_command
+1:0  - 1:4          body: list
+1:0  - 1:4            and_or: and_or
+1:0  - 1:4              pipeline: pipeline
+1:0  - 1:4                sequence: pipe_sequence
+1:0  - 1:4                  command: command
+1:0  - 1:4                    body: simple_command
+1:0  - 1:4                      name: cmd_name
+1:0  - 1:4                        word
+1:0  - 1:4                          literal `body`
+1:4  - 2:0        separator: newline_list
+1:4  - 2:0          "\n"
+2:0  - 2:1        command: complete_command
+2:0  - 2:1          body: list
+2:0  - 2:1            and_or: and_or
+2:0  - 2:1              pipeline: pipeline
+2:0  - 2:1                sequence: pipe_sequence
+2:0  - 2:1                  command: command
+2:0  - 2:1                    body: simple_command
+2:0  - 2:1                      name: cmd_name
+2:0  - 2:1                        word
+2:0  - 2:1                          literal `E`
+2:1  - 3:0      trailing: linebreak
+2:1  - 3:0        newline_list
+2:1  - 3:0          "\n"
+
+==================
+Malformed shared nested here document delimiter
+:error
+==================
+before alpha
+cat <<EOF
+$(cat <<EOF
+body
+EOF
+)
+EOF
+after omega
+
+---
+
+==================
+Dollar and backquote substitutions reuse the command hierarchy
 ==================
 
 printf '%s\n' "$(cat <<DOLLAR
@@ -104,7 +734,7 @@ inside backquote
 BACK
 `
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -189,498 +819,7 @@ BACK
     (newline_list)))
 
 ==================
-a nested substitution can suspend and resume an outer here-document
-==================
-
-cat <<OUTER
-before
-$(cat <<INNER
-inside
-INNER
-)
-after
-OUTER
-
-------------------
-
-(program
-  leading: (linebreak
-    (newline_list))
-  commands: (complete_commands
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  name: (cmd_name
-                    (word
-                      (literal)))
-                  suffix: (cmd_suffix
-                    redirect: (io_redirect
-                      body: (io_here
-                        operator: (dless)
-                        end: (here_end
-                          word: (word
-                            (here_end_text))))))))))))))
-  trailing: (linebreak
-    (newline_list
-      (here_document_sequence
-        line_end: (here_document_line_end)
-        document: (here_document
-          body: (here_document_body
-            (here_document_text)
-            (command_substitution
-              body: (command_substitution_body
-                (complete_commands
-                  command: (complete_command
-                    body: (list
-                      and_or: (and_or
-                        pipeline: (pipeline
-                          sequence: (pipe_sequence
-                            command: (command
-                              body: (simple_command
-                                name: (cmd_name
-                                  (word
-                                    (literal)))
-                                suffix: (cmd_suffix
-                                  redirect: (io_redirect
-                                    body: (io_here
-                                      operator: (dless)
-                                      end: (here_end
-                                        word: (word
-                                          (here_end_text))))))))))))))
-                (linebreak
-                  (newline_list
-                    (here_document_sequence
-                      line_end: (here_document_line_end)
-                      document: (here_document
-                        body: (here_document_body
-                          (here_document_text))
-                        end: (here_document_end
-                          (here_document_end_text))))))))
-            (here_document_text))
-          end: (here_document_end
-            (here_document_end_text)))))))
-
-==================
-a resumed here-document separates further body commands
-==================
-
-cat <<E
-$(cat <<X
-inner
-X
-a
-b)
-E
-
-------------------
-
-(program
-  (linebreak
-    (newline_list))
-  (complete_commands
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (simple_command
-                  (cmd_name
-                    (word
-                      (literal)))
-                  (cmd_suffix
-                    (io_redirect
-                      (io_here
-                        (dless)
-                        (here_end
-                          (word
-                            (here_end_text))))))))))))))
-  (linebreak
-    (newline_list
-      (here_document_sequence
-        (here_document_line_end)
-        (here_document
-          (here_document_body
-            (command_substitution
-              (command_substitution_body
-                (complete_commands
-                  (complete_command
-                    (list
-                      (and_or
-                        (pipeline
-                          (pipe_sequence
-                            (command
-                              (simple_command
-                                (cmd_name
-                                  (word
-                                    (literal)))
-                                (cmd_suffix
-                                  (io_redirect
-                                    (io_here
-                                      (dless)
-                                      (here_end
-                                        (word
-                                          (here_end_text)))))))))))))
-                  (newline_list
-                    (here_document_sequence
-                      (here_document_line_end)
-                      (here_document
-                        (here_document_body
-                          (here_document_text))
-                        (here_document_end
-                          (here_document_end_text)))))
-                  (complete_command
-                    (list
-                      (and_or
-                        (pipeline
-                          (pipe_sequence
-                            (command
-                              (simple_command
-                                (cmd_name
-                                  (word
-                                    (literal))))))))))
-                  (newline_list)
-                  (complete_command
-                    (list
-                      (and_or
-                        (pipeline
-                          (pipe_sequence
-                            (command
-                              (simple_command
-                                (cmd_name
-                                  (word
-                                    (literal))))))))))))))
-          (here_document_end
-            (here_document_end_text)))))))
-
-==================
-substitution documents start inside and enclosing documents after it
-==================
-
-cmd <<A $(y <<B
-b
-B
-)
-a
-A
-
-------------------
-
-(program
-  (linebreak
-    (newline_list))
-  (complete_commands
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (simple_command
-                  (cmd_name
-                    (word
-                      (literal)))
-                  (cmd_suffix
-                    (io_redirect
-                      (io_here
-                        (dless)
-                        (here_end
-                          (word
-                            (here_end_text)))))
-                    (word
-                      (command_substitution
-                        (command_substitution_body
-                          (complete_commands
-                            (complete_command
-                              (list
-                                (and_or
-                                  (pipeline
-                                    (pipe_sequence
-                                      (command
-                                        (simple_command
-                                          (cmd_name
-                                            (word
-                                              (literal)))
-                                          (cmd_suffix
-                                            (io_redirect
-                                              (io_here
-                                                (dless)
-                                                (here_end
-                                                  (word
-                                                    (here_end_text))))))))))))))
-                          (linebreak
-                            (newline_list
-                              (here_document_sequence
-                                (here_document_line_end)
-                                (here_document
-                                  (here_document_body
-                                    (here_document_text))
-                                  (here_document_end
-                                    (here_document_end_text))))))))))))))))))
-  (linebreak
-    (newline_list
-      (here_document_sequence
-        (here_document_line_end)
-        (here_document
-          (here_document_body
-            (here_document_text))
-          (here_document_end
-            (here_document_end_text)))))))
-
-==================
-an empty single-quoted delimiter preserves arithmetic expansion
-==================
-
-echo $(( $(cat <<''
-1
-
-) + 1 ))
-
-------------------
-
-(program
-  (linebreak
-    (newline_list))
-  (complete_commands
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (simple_command
-                  (cmd_name
-                    (word
-                      (literal)))
-                  (cmd_suffix
-                    (word
-                      (arithmetic_expansion
-                        (arithmetic_binary_expression
-                          (command_substitution
-                            (command_substitution_body
-                              (complete_commands
-                                (complete_command
-                                  (list
-                                    (and_or
-                                      (pipeline
-                                        (pipe_sequence
-                                          (command
-                                            (simple_command
-                                              (cmd_name
-                                                (word
-                                                  (literal)))
-                                              (cmd_suffix
-                                                (io_redirect
-                                                  (io_here
-                                                    (dless)
-                                                    (here_end
-                                                      (word
-                                                        (here_end_text))))))))))))))
-                              (linebreak
-                                (newline_list
-                                  (here_document_sequence
-                                    (here_document_line_end)
-                                    (here_document
-                                      (quoted_here_document_body
-                                        (quoted_here_document_text))
-                                      (here_document_end)))))))
-                          (arithmetic_operator)
-                          (arithmetic_number)))))))))))))
-  (linebreak
-    (newline_list)))
-
-==================
-an empty double-quoted delimiter preserves bracket source
-==================
-
-echo [$(cat <<""
-1
-
-)]
-
-------------------
-
-(program
-  (linebreak
-    (newline_list))
-  (complete_commands
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (simple_command
-                  (cmd_name
-                    (word
-                      (literal)))
-                  (cmd_suffix
-                    (word
-                      (pattern_bracket_source
-                        (pattern_bracket_members_source
-                          (command_substitution
-                            (command_substitution_body
-                              (complete_commands
-                                (complete_command
-                                  (list
-                                    (and_or
-                                      (pipeline
-                                        (pipe_sequence
-                                          (command
-                                            (simple_command
-                                              (cmd_name
-                                                (word
-                                                  (literal)))
-                                              (cmd_suffix
-                                                (io_redirect
-                                                  (io_here
-                                                    (dless)
-                                                    (here_end
-                                                      (word
-                                                        (here_end_text))))))))))))))
-                              (linebreak
-                                (newline_list
-                                  (here_document_sequence
-                                    (here_document_line_end)
-                                    (here_document
-                                      (quoted_here_document_body
-                                        (quoted_here_document_text))
-                                      (here_document_end)))))))))))))))))))
-  (linebreak
-    (newline_list)))
-
-==================
-an empty dollar-single-quoted delimiter preserves arithmetic expansion
-==================
-
-echo $(( $(cat <<$''
-1
-
-) + 1 ))
-
-------------------
-
-(program
-  (linebreak
-    (newline_list))
-  (complete_commands
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (simple_command
-                  (cmd_name
-                    (word
-                      (literal)))
-                  (cmd_suffix
-                    (word
-                      (arithmetic_expansion
-                        (arithmetic_binary_expression
-                          (command_substitution
-                            (command_substitution_body
-                              (complete_commands
-                                (complete_command
-                                  (list
-                                    (and_or
-                                      (pipeline
-                                        (pipe_sequence
-                                          (command
-                                            (simple_command
-                                              (cmd_name
-                                                (word
-                                                  (literal)))
-                                              (cmd_suffix
-                                                (io_redirect
-                                                  (io_here
-                                                    (dless)
-                                                    (here_end
-                                                      (word
-                                                        (here_end_text))))))))))))))
-                              (linebreak
-                                (newline_list
-                                  (here_document_sequence
-                                    (here_document_line_end)
-                                    (here_document
-                                      (quoted_here_document_body
-                                        (quoted_here_document_text))
-                                      (here_document_end)))))))
-                          (arithmetic_operator)
-                          (arithmetic_number)))))))))))))
-  (linebreak
-    (newline_list)))
-
-==================
-escaped backslash pairs keep nested document delimiters reachable
-==================
-
-: $(( $(cat <<I
-x\\
-I
-) + 1 ))
-
-------------------
-
-(program
-  leading: (linebreak
-    (newline_list))
-  commands: (complete_commands
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  name: (cmd_name
-                    (word
-                      (literal)))
-                  suffix: (cmd_suffix
-                    word: (word
-                      (arithmetic_expansion
-                        expression: (arithmetic_binary_expression
-                          left: (command_substitution
-                            body: (command_substitution_body
-                              (complete_commands
-                                command: (complete_command
-                                  body: (list
-                                    and_or: (and_or
-                                      pipeline: (pipeline
-                                        sequence: (pipe_sequence
-                                          command: (command
-                                            body: (simple_command
-                                              name: (cmd_name
-                                                (word
-                                                  (literal)))
-                                              suffix: (cmd_suffix
-                                                redirect: (io_redirect
-                                                  body: (io_here
-                                                    operator: (dless)
-                                                    end: (here_end
-                                                      word: (word
-                                                        (here_end_text))))))))))))))
-                              (linebreak
-                                (newline_list
-                                  (here_document_sequence
-                                    line_end: (here_document_line_end)
-                                    document: (here_document
-                                      body: (here_document_body
-                                        (here_document_text)
-                                        (here_document_escape))
-                                      end: (here_document_end
-                                        (here_document_end_text))))))))
-                          operator: (arithmetic_operator)
-                          right: (arithmetic_number)))))))))))))
-  trailing: (linebreak
-    (newline_list)))
-
-==================
-backquote rescans fold the delimiter and its end line together
+Backquote rescans fold the delimiter and its end line together
 ==================
 
 echo `cat <<\`x\`
@@ -692,7 +831,7 @@ text
 \$v
 `
 
-------------------
+---
 
 (program
   (linebreak
@@ -785,7 +924,7 @@ text
     (newline_list)))
 
 ==================
-deeper backquote nesting folds end lines the same way
+Deeper backquote nesting folds end lines the same way
 ==================
 
 echo `echo \`cat <<\\\`x\\\`
@@ -793,7 +932,7 @@ b
 \\\`x\\\`
 \``
 
-------------------
+---
 
 (program
   (linebreak
@@ -859,7 +998,7 @@ b
     (newline_list)))
 
 ==================
-a rescan-retained backslash stays in an unterminated backquote here-document
+A rescan-retained backslash stays in an unterminated backquote here-document
 ==================
 
 echo `cat <<\\d
@@ -867,7 +1006,7 @@ body
 \\d
 `
 
-------------------
+---
 
 (program
   (linebreak
@@ -917,84 +1056,14 @@ body
     (newline_list)))
 
 ==================
-a here-document declared inside a substitution closed on its line never starts
-==================
-
-x=$(cat <<EOF)
-hi
-EOF
-
-------------------
-
-(program
-  leading: (linebreak
-    (newline_list))
-  commands: (complete_commands
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  prefix: (cmd_prefix
-                    assignment: (assignment_word
-                      name: (variable_name)
-                      value: (assignment_value
-                        (command_substitution
-                          body: (command_substitution_body
-                            (complete_commands
-                              command: (complete_command
-                                body: (list
-                                  and_or: (and_or
-                                    pipeline: (pipeline
-                                      sequence: (pipe_sequence
-                                        command: (command
-                                          body: (simple_command
-                                            name: (cmd_name
-                                              (word
-                                                (literal)))
-                                            suffix: (cmd_suffix
-                                              redirect: (io_redirect
-                                                body: (io_here
-                                                  operator: (dless)
-                                                  end: (here_end
-                                                    word: (word
-                                                      (here_end_text))))))))))))))))))))))))))
-    separator: (newline_list)
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  name: (cmd_name
-                    (word
-                      (literal))))))))))
-    separator: (newline_list)
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  name: (cmd_name
-                    (word
-                      (literal)))))))))))
-  trailing: (linebreak
-    (newline_list)))
-
-==================
-a here-document declared inside a backquote closed on its line never starts
+A here-document declared inside a backquote closed on its line never starts
 ==================
 
 x=`cat <<EOF`
 hi
 EOF
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -1057,176 +1126,7 @@ EOF
     (newline_list)))
 
 ==================
-an outer here-document keeps its body after an inner substitution declaration is discarded
-==================
-
-cat <<A $(cat <<B)
-x
-A
-
-------------------
-
-(program
-  leading: (linebreak
-    (newline_list))
-  commands: (complete_commands
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  name: (cmd_name
-                    (word
-                      (literal)))
-                  suffix: (cmd_suffix
-                    redirect: (io_redirect
-                      body: (io_here
-                        operator: (dless)
-                        end: (here_end
-                          word: (word
-                            (here_end_text)))))
-                    word: (word
-                      (command_substitution
-                        body: (command_substitution_body
-                          (complete_commands
-                            command: (complete_command
-                              body: (list
-                                and_or: (and_or
-                                  pipeline: (pipeline
-                                    sequence: (pipe_sequence
-                                      command: (command
-                                        body: (simple_command
-                                          name: (cmd_name
-                                            (word
-                                              (literal)))
-                                          suffix: (cmd_suffix
-                                            redirect: (io_redirect
-                                              body: (io_here
-                                                operator: (dless)
-                                                end: (here_end
-                                                  word: (word
-                                                    (here_end_text))))))))))))))))))))))))))
-  trailing: (linebreak
-    (newline_list
-      (here_document_sequence
-        line_end: (here_document_line_end)
-        document: (here_document
-          body: (here_document_body
-            (here_document_text))
-          end: (here_document_end
-            (here_document_end_text)))))))
-
-==================
-a delimiter substitution may declare a here-document that never starts
-==================
-
-cat <<E$(cat <<F)
-x
-E$(cat <<F)
-
-------------------
-
-(program
-  leading: (linebreak
-    (newline_list))
-  commands: (complete_commands
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  name: (cmd_name
-                    (word
-                      (literal)))
-                  suffix: (cmd_suffix
-                    redirect: (io_redirect
-                      body: (io_here
-                        operator: (dless)
-                        end: (here_end
-                          word: (word
-                            (here_end_text))))))))))))))
-  trailing: (linebreak
-    (newline_list
-      (here_document_sequence
-        line_end: (here_document_line_end)
-        document: (here_document
-          body: (here_document_body
-            (here_document_text))
-          end: (here_document_end
-            (here_document_end_text)))))))
-
-==================
-a here-document declared inside a subshell of a substitution starts at the substitution's next newline
-==================
-
-x=$( (cat <<F)
-body
-F
-)
-
-------------------
-
-(program
-  leading: (linebreak
-    (newline_list))
-  commands: (complete_commands
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  prefix: (cmd_prefix
-                    assignment: (assignment_word
-                      name: (variable_name)
-                      value: (assignment_value
-                        (command_substitution
-                          body: (command_substitution_body
-                            (complete_commands
-                              command: (complete_command
-                                body: (list
-                                  and_or: (and_or
-                                    pipeline: (pipeline
-                                      sequence: (pipe_sequence
-                                        command: (command
-                                          body: (compound_command
-                                            (subshell
-                                              body: (compound_list
-                                                body: (term
-                                                  and_or: (and_or
-                                                    pipeline: (pipeline
-                                                      sequence: (pipe_sequence
-                                                        command: (command
-                                                          body: (simple_command
-                                                            name: (cmd_name
-                                                              (word
-                                                                (literal)))
-                                                            suffix: (cmd_suffix
-                                                              redirect: (io_redirect
-                                                                body: (io_here
-                                                                  operator: (dless)
-                                                                  end: (here_end
-                                                                    word: (word
-                                                                      (here_end_text))))))))))))))))))))))
-                            (linebreak
-                              (newline_list
-                                (here_document_sequence
-                                  line_end: (here_document_line_end)
-                                  document: (here_document
-                                    body: (here_document_body
-                                      (here_document_text))
-                                    end: (here_document_end
-                                      (here_document_end_text)))))))))))))))))))
-  trailing: (linebreak
-    (newline_list)))
-
-==================
-an arithmetic scan skips a here-document that starts inside a later subshell
+An arithmetic scan skips a here-document that starts inside a later subshell
 ==================
 
 echo $(( (1) + $(cat <<E; (
@@ -1234,7 +1134,7 @@ echo $(( (1) + $(cat <<E; (
 E
 :)) ))
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -1307,7 +1207,255 @@ E
     (newline_list)))
 
 ==================
-a bracket scan keeps a subshell here-document pending across a nested substitution
+An empty single-quoted delimiter preserves arithmetic expansion
+==================
+
+echo $(( $(cat <<''
+1
+
+) + 1 ))
+
+---
+
+(program
+  (linebreak
+    (newline_list))
+  (complete_commands
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (simple_command
+                  (cmd_name
+                    (word
+                      (literal)))
+                  (cmd_suffix
+                    (word
+                      (arithmetic_expansion
+                        (arithmetic_binary_expression
+                          (command_substitution
+                            (command_substitution_body
+                              (complete_commands
+                                (complete_command
+                                  (list
+                                    (and_or
+                                      (pipeline
+                                        (pipe_sequence
+                                          (command
+                                            (simple_command
+                                              (cmd_name
+                                                (word
+                                                  (literal)))
+                                              (cmd_suffix
+                                                (io_redirect
+                                                  (io_here
+                                                    (dless)
+                                                    (here_end
+                                                      (word
+                                                        (here_end_text))))))))))))))
+                              (linebreak
+                                (newline_list
+                                  (here_document_sequence
+                                    (here_document_line_end)
+                                    (here_document
+                                      (quoted_here_document_body
+                                        (quoted_here_document_text))
+                                      (here_document_end)))))))
+                          (arithmetic_operator)
+                          (arithmetic_number)))))))))))))
+  (linebreak
+    (newline_list)))
+
+==================
+An empty dollar-single-quoted delimiter preserves arithmetic expansion
+==================
+
+echo $(( $(cat <<$''
+1
+
+) + 1 ))
+
+---
+
+(program
+  (linebreak
+    (newline_list))
+  (complete_commands
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (simple_command
+                  (cmd_name
+                    (word
+                      (literal)))
+                  (cmd_suffix
+                    (word
+                      (arithmetic_expansion
+                        (arithmetic_binary_expression
+                          (command_substitution
+                            (command_substitution_body
+                              (complete_commands
+                                (complete_command
+                                  (list
+                                    (and_or
+                                      (pipeline
+                                        (pipe_sequence
+                                          (command
+                                            (simple_command
+                                              (cmd_name
+                                                (word
+                                                  (literal)))
+                                              (cmd_suffix
+                                                (io_redirect
+                                                  (io_here
+                                                    (dless)
+                                                    (here_end
+                                                      (word
+                                                        (here_end_text))))))))))))))
+                              (linebreak
+                                (newline_list
+                                  (here_document_sequence
+                                    (here_document_line_end)
+                                    (here_document
+                                      (quoted_here_document_body
+                                        (quoted_here_document_text))
+                                      (here_document_end)))))))
+                          (arithmetic_operator)
+                          (arithmetic_number)))))))))))))
+  (linebreak
+    (newline_list)))
+
+==================
+An empty double-quoted delimiter preserves bracket source
+==================
+
+echo [$(cat <<""
+1
+
+)]
+
+---
+
+(program
+  (linebreak
+    (newline_list))
+  (complete_commands
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (simple_command
+                  (cmd_name
+                    (word
+                      (literal)))
+                  (cmd_suffix
+                    (word
+                      (pattern_bracket_source
+                        (pattern_bracket_members_source
+                          (command_substitution
+                            (command_substitution_body
+                              (complete_commands
+                                (complete_command
+                                  (list
+                                    (and_or
+                                      (pipeline
+                                        (pipe_sequence
+                                          (command
+                                            (simple_command
+                                              (cmd_name
+                                                (word
+                                                  (literal)))
+                                              (cmd_suffix
+                                                (io_redirect
+                                                  (io_here
+                                                    (dless)
+                                                    (here_end
+                                                      (word
+                                                        (here_end_text))))))))))))))
+                              (linebreak
+                                (newline_list
+                                  (here_document_sequence
+                                    (here_document_line_end)
+                                    (here_document
+                                      (quoted_here_document_body
+                                        (quoted_here_document_text))
+                                      (here_document_end)))))))))))))))))))
+  (linebreak
+    (newline_list)))
+
+==================
+Escaped backslash pairs keep nested document delimiters reachable
+==================
+
+: $(( $(cat <<I
+x\\
+I
+) + 1 ))
+
+---
+
+(program
+  leading: (linebreak
+    (newline_list))
+  commands: (complete_commands
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  name: (cmd_name
+                    (word
+                      (literal)))
+                  suffix: (cmd_suffix
+                    word: (word
+                      (arithmetic_expansion
+                        expression: (arithmetic_binary_expression
+                          left: (command_substitution
+                            body: (command_substitution_body
+                              (complete_commands
+                                command: (complete_command
+                                  body: (list
+                                    and_or: (and_or
+                                      pipeline: (pipeline
+                                        sequence: (pipe_sequence
+                                          command: (command
+                                            body: (simple_command
+                                              name: (cmd_name
+                                                (word
+                                                  (literal)))
+                                              suffix: (cmd_suffix
+                                                redirect: (io_redirect
+                                                  body: (io_here
+                                                    operator: (dless)
+                                                    end: (here_end
+                                                      word: (word
+                                                        (here_end_text))))))))))))))
+                              (linebreak
+                                (newline_list
+                                  (here_document_sequence
+                                    line_end: (here_document_line_end)
+                                    document: (here_document
+                                      body: (here_document_body
+                                        (here_document_text)
+                                        (here_document_escape))
+                                      end: (here_document_end
+                                        (here_document_end_text))))))))
+                          operator: (arithmetic_operator)
+                          right: (arithmetic_number)))))))))))))
+  trailing: (linebreak
+    (newline_list)))
+
+==================
+A bracket scan keeps a subshell here-document pending across a nested substitution
 ==================
 
 echo [$( (cat <<E); echo $(echo
@@ -1316,7 +1464,7 @@ x]
 E
 )]
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -1403,7 +1551,7 @@ E
     (newline_list)))
 
 ==================
-here document stripped tab tokens
+Here document stripped tab tokens
 :cst
 ==================
 cat <<-E
@@ -1415,7 +1563,7 @@ $(a &&
 )
 	E
 
-------------------
+---
 
 0:0  - 8:0    program
 0:0  - 0:8      commands: complete_commands
@@ -1565,185 +1713,29 @@ $(a &&
 7:1  - 7:2                here_document_end_text `E`
 
 ==================
-here escape final
-:cst
-==================
-echo $(cat <<E) x
-body
-E
-
-------------------
-
-0:0  - 3:0    program
-0:0  - 2:1      commands: complete_commands
-0:0  - 0:17       command: complete_command
-0:0  - 0:17         body: list
-0:0  - 0:17           and_or: and_or
-0:0  - 0:17             pipeline: pipeline
-0:0  - 0:17               sequence: pipe_sequence
-0:0  - 0:17                 command: command
-0:0  - 0:17                   body: simple_command
-0:0  - 0:4                      name: cmd_name
-0:0  - 0:4                        word
-0:0  - 0:4                          literal `echo`
-0:4  - 0:17                     suffix: cmd_suffix
-0:5  - 0:15                       word: word
-0:5  - 0:15                         command_substitution
-0:5  - 0:6                            "$"
-0:6  - 0:7                            "("
-0:7  - 0:14                           body: command_substitution_body
-0:7  - 0:14                             complete_commands
-0:7  - 0:14                               command: complete_command
-0:7  - 0:14                                 body: list
-0:7  - 0:14                                   and_or: and_or
-0:7  - 0:14                                     pipeline: pipeline
-0:7  - 0:14                                       sequence: pipe_sequence
-0:7  - 0:14                                         command: command
-0:7  - 0:14                                           body: simple_command
-0:7  - 0:10                                             name: cmd_name
-0:7  - 0:10                                               word
-0:7  - 0:10                                                 literal `cat`
-0:10 - 0:14                                             suffix: cmd_suffix
-0:11 - 0:14                                               redirect: io_redirect
-0:11 - 0:14                                                 body: io_here
-0:11 - 0:13                                                   operator: dless `<<`
-0:13 - 0:14                                                   end: here_end
-0:13 - 0:14                                                     word: word
-0:13 - 0:14                                                       here_end_text `E`
-0:14 - 0:15                           ")"
-0:16 - 0:17                       word: word
-0:16 - 0:17                         literal `x`
-0:17 - 1:0        separator: newline_list
-0:17 - 1:0          "\n"
-1:0  - 1:4        command: complete_command
-1:0  - 1:4          body: list
-1:0  - 1:4            and_or: and_or
-1:0  - 1:4              pipeline: pipeline
-1:0  - 1:4                sequence: pipe_sequence
-1:0  - 1:4                  command: command
-1:0  - 1:4                    body: simple_command
-1:0  - 1:4                      name: cmd_name
-1:0  - 1:4                        word
-1:0  - 1:4                          literal `body`
-1:4  - 2:0        separator: newline_list
-1:4  - 2:0          "\n"
-2:0  - 2:1        command: complete_command
-2:0  - 2:1          body: list
-2:0  - 2:1            and_or: and_or
-2:0  - 2:1              pipeline: pipeline
-2:0  - 2:1                sequence: pipe_sequence
-2:0  - 2:1                  command: command
-2:0  - 2:1                    body: simple_command
-2:0  - 2:1                      name: cmd_name
-2:0  - 2:1                        word
-2:0  - 2:1                          literal `E`
-2:1  - 3:0      trailing: linebreak
-2:1  - 3:0        newline_list
-2:1  - 3:0          "\n"
-
-==================
-malformed shared nested here document delimiter
-:error
-==================
-before alpha
-cat <<EOF
-$(cat <<EOF
-body
-EOF
-)
-EOF
-after omega
-
-------------------
-
-
-
-==================
-a command substitution closer cannot replace a named here-document terminating newline
+A command substitution closer cannot replace a named here-document terminating newline
 :error
 ==================
 : $(cat <<E
 x
 E)
 
-------------------
-
-
+---
 
 ==================
-a command substitution closer cannot terminate an empty-delimiter here-document
+A command substitution closer cannot terminate an empty-delimiter here-document
 :error
 ==================
 : $(cat <<''
 )
 
-------------------
-
-
+---
 
 ==================
-a command substitution closer after stripped tabs cannot terminate an empty-delimiter here-document
+A command substitution closer after stripped tabs cannot terminate an empty-delimiter here-document
 :error
 ==================
 : $(cat <<-''
 	)
 
-------------------
-
-
-
-==================
-a delimiter prefix followed by a parenthesis remains here-document body text
-==================
-: $(cat <<E
-E)
-E
-)
-
-------------------
-
-(program
-  commands: (complete_commands
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  name: (cmd_name
-                    (word
-                      (literal)))
-                  suffix: (cmd_suffix
-                    word: (word
-                      (command_substitution
-                        body: (command_substitution_body
-                          (complete_commands
-                            command: (complete_command
-                              body: (list
-                                and_or: (and_or
-                                  pipeline: (pipeline
-                                    sequence: (pipe_sequence
-                                      command: (command
-                                        body: (simple_command
-                                          name: (cmd_name
-                                            (word
-                                              (literal)))
-                                          suffix: (cmd_suffix
-                                            redirect: (io_redirect
-                                              body: (io_here
-                                                operator: (dless)
-                                                end: (here_end
-                                                  word: (word
-                                                    (here_end_text))))))))))))))
-                          (linebreak
-                            (newline_list
-                              (here_document_sequence
-                                line_end: (here_document_line_end)
-                                document: (here_document
-                                  body: (here_document_body
-                                    (here_document_text))
-                                  end: (here_document_end
-                                    (here_document_end_text))))))))))))))))))
-  trailing: (linebreak
-    (newline_list)))
+---

@@ -2,11 +2,12 @@ use tree_sitter::{Parser, Query, QueryCursor, StreamingIterator};
 use tree_sitter_sh as grammar;
 
 #[test]
-fn parses_valid_source() {
+fn parses_source_and_exposes_node_types_and_highlights() {
   let source = "cat <<'EOF'\n$HOME\nEOF\n";
   let language = grammar::LANGUAGE.into();
   let mut parser = Parser::new();
   parser.set_language(&language).unwrap();
+  assert_eq!(language.name(), Some("sh"));
   let tree = parser.parse(source, None).unwrap();
   let root = tree.root_node();
   assert_eq!(root.kind(), "program");

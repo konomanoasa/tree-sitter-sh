@@ -1,23 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import Parser from "tree-sitter";
-import SH from "tree-sitter-sh";
+import language from "tree-sitter-sh";
 
 test("Node.js language parses a quoted here-document and exposes node metadata and highlights", () => {
   const parser = new Parser();
-  parser.setLanguage(SH);
+  parser.setLanguage(language);
+  assert.equal(parser.getLanguage(), language);
   const source = "cat <<'EOF'\n$HOME\nEOF\n";
-  const tree = parser.parse(source);
-  assert.equal(tree.rootNode.type, "program");
-  assert.equal(tree.rootNode.hasError, false);
-  assert.equal(tree.rootNode.text, source);
+  const root = parser.parse(source).rootNode;
+  assert.equal(root.type, "program");
+  assert.equal(root.hasError, false);
+  assert.equal(root.text, source);
   assert.ok(
-    SH.nodeTypeInfo.some((node) => node.type === "program" && node.named),
+    language.nodeTypeInfo.some((node) => node.type === "program" && node.named),
   );
-  const query = new Parser.Query(SH, SH.HIGHLIGHTS_QUERY);
+  const query = new Parser.Query(language, language.HIGHLIGHTS_QUERY);
   assert.deepEqual(
     query
-      .captures(tree.rootNode)
+      .captures(root)
       .filter(({ node }) => node.type === "here_document_end_text")
       .map(({ name, node }) => [
         name,

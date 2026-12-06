@@ -1,11 +1,11 @@
 ==================
-declaration arguments preserve WORD with assignment fields
+Declaration arguments preserve WORD with assignment fields
 ==================
 
 readonly x=sh y=
 export z="$value"
 
-------------------
+---
 
 (program
   (linebreak
@@ -50,12 +50,12 @@ export z="$value"
     (newline_list)))
 
 ==================
-declaration forwarding ignores redirections and preserves prefix ownership
+Declaration forwarding ignores redirections and preserves prefix ownership
 ==================
 
 p=v command >out command readonly x=~ y=ok
 
-------------------
+---
 
 (program
   (linebreak
@@ -98,12 +98,12 @@ p=v command >out command readonly x=~ y=ok
     (newline_list)))
 
 ==================
-declaration arguments continue after ordinary words and redirections
+Declaration arguments continue after ordinary words and redirections
 ==================
 
 export -p x=1 name >file=value y=2
 
-------------------
+---
 
 (program
   (linebreak
@@ -141,13 +141,13 @@ export -p x=1 name >file=value y=2
     (newline_list)))
 
 ==================
-declaration recognition includes quoted names but excludes command options
+Declaration recognition includes quoted names but excludes command options
 ==================
 
 "export" x=sh
 command -- export y=sh
 
-------------------
+---
 
 (program
   (linebreak
@@ -191,12 +191,12 @@ command -- export y=sh
     (newline_list)))
 
 ==================
-declaration arguments distinguish quoted names from quoted values
+Declaration arguments distinguish quoted names from quoted values
 ==================
 
 export \x=sh "y=sh" z="sh"
 
-------------------
+---
 
 (program
   (linebreak
@@ -228,14 +228,14 @@ export \x=sh "y=sh" z="sh"
     (newline_list)))
 
 ==================
-declaration utility can follow a here-document redirect
+Declaration utility can follow a here-document redirect
 ==================
 
 command <<END export x=sh
 body
 END
 
-------------------
+---
 
 (program
   (linebreak
@@ -275,12 +275,12 @@ END
             (here_document_end_text)))))))
 
 ==================
-declaration ranges
+Declaration ranges
 :cst
 ==================
 readonly x=sh y=
 
-------------------
+---
 
 0:0  - 1:0    program
 0:0  - 0:16     commands: complete_commands
@@ -308,12 +308,12 @@ readonly x=sh y=
 0:16 - 1:0          "\n"
 
 ==================
-prefix and forwarding
+Prefix and forwarding
 :cst
 ==================
 p=v command >out command export -p x=sh name y=~
 
-------------------
+---
 
 0:0  - 1:0    program
 0:0  - 0:48     commands: complete_commands
@@ -364,12 +364,12 @@ p=v command >out command export -p x=sh name y=~
 0:48 - 1:0          "\n"
 
 ==================
-redirect targets
+Redirect targets
 :cst
 ==================
 export x=1 >file=value y=2 2>other=value z=3
 
-------------------
+---
 
 0:0  - 1:0    program
 0:0  - 0:44     commands: complete_commands
@@ -417,12 +417,12 @@ export x=1 >file=value y=2 2>other=value z=3
 0:44 - 1:0          "\n"
 
 ==================
-redirect without spaces
+Redirect without spaces
 :cst
 ==================
 command>out export x=1>next y=2
 
-------------------
+---
 
 0:0  - 1:0    program
 0:0  - 0:31     commands: complete_commands
@@ -466,14 +466,14 @@ command>out export x=1>next y=2
 0:31 - 1:0          "\n"
 
 ==================
-here document before utility
+Here document before utility
 :cst
 ==================
 command <<END export x=1
 body
 END
 
-------------------
+---
 
 0:0  - 3:0    program
 0:0  - 0:24     commands: complete_commands
@@ -513,14 +513,14 @@ END
 2:0  - 2:3                here_document_end_text `END`
 
 ==================
-here document delimiter
+Here document delimiter
 :cst
 ==================
 readonly <<x=y x=1 y=2
 body
 x=y
 
-------------------
+---
 
 0:0  - 3:0    program
 0:0  - 0:22     commands: complete_commands
@@ -563,100 +563,12 @@ x=y
 2:0  - 2:3                here_document_end_text `x=y`
 
 ==================
-nested substitutions
-:cst
-==================
-export outer="$(echo no=value; readonly inner=ok)" after=ok
-echo plain=value
-
-------------------
-
-0:0  - 2:0    program
-0:0  - 1:16     commands: complete_commands
-0:0  - 0:59       command: complete_command
-0:0  - 0:59         body: list
-0:0  - 0:59           and_or: and_or
-0:0  - 0:59             pipeline: pipeline
-0:0  - 0:59               sequence: pipe_sequence
-0:0  - 0:59                 command: command
-0:0  - 0:59                   body: simple_command
-0:0  - 0:6                      name: cmd_name
-0:0  - 0:6                        word
-0:0  - 0:6                          literal `export`
-0:6  - 0:59                     suffix: cmd_suffix
-0:7  - 0:50                       word: word
-0:7  - 0:12                         name: variable_name `outer`
-0:12 - 0:13                         "="
-0:13 - 0:50                         value: assignment_value
-0:13 - 0:50                           double_quoted
-0:13 - 0:14                             "\""
-0:14 - 0:49                             command_substitution
-0:14 - 0:15                               "$"
-0:15 - 0:16                               "("
-0:16 - 0:48                               body: command_substitution_body
-0:16 - 0:48                                 complete_commands
-0:16 - 0:48                                   command: complete_command
-0:16 - 0:48                                     body: list
-0:16 - 0:29                                       and_or: and_or
-0:16 - 0:29                                         pipeline: pipeline
-0:16 - 0:29                                           sequence: pipe_sequence
-0:16 - 0:29                                             command: command
-0:16 - 0:29                                               body: simple_command
-0:16 - 0:20                                                 name: cmd_name
-0:16 - 0:20                                                   word
-0:16 - 0:20                                                     literal `echo`
-0:20 - 0:29                                                 suffix: cmd_suffix
-0:21 - 0:29                                                   word: word
-0:21 - 0:29                                                     literal `no=value`
-0:29 - 0:30                                       separator: separator_op
-0:29 - 0:30                                         ";"
-0:31 - 0:48                                       and_or: and_or
-0:31 - 0:48                                         pipeline: pipeline
-0:31 - 0:48                                           sequence: pipe_sequence
-0:31 - 0:48                                             command: command
-0:31 - 0:48                                               body: simple_command
-0:31 - 0:39                                                 name: cmd_name
-0:31 - 0:39                                                   word
-0:31 - 0:39                                                     literal `readonly`
-0:39 - 0:48                                                 suffix: cmd_suffix
-0:40 - 0:48                                                   word: word
-0:40 - 0:45                                                     name: variable_name `inner`
-0:45 - 0:46                                                     "="
-0:46 - 0:48                                                     value: assignment_value
-0:46 - 0:48                                                       literal `ok`
-0:48 - 0:49                               ")"
-0:49 - 0:50                             "\""
-0:51 - 0:59                       word: word
-0:51 - 0:56                         name: variable_name `after`
-0:56 - 0:57                         "="
-0:57 - 0:59                         value: assignment_value
-0:57 - 0:59                           literal `ok`
-0:59 - 1:0        separator: newline_list
-0:59 - 1:0          "\n"
-1:0  - 1:16       command: complete_command
-1:0  - 1:16         body: list
-1:0  - 1:16           and_or: and_or
-1:0  - 1:16             pipeline: pipeline
-1:0  - 1:16               sequence: pipe_sequence
-1:0  - 1:16                 command: command
-1:0  - 1:16                   body: simple_command
-1:0  - 1:4                      name: cmd_name
-1:0  - 1:4                        word
-1:0  - 1:4                          literal `echo`
-1:4  - 1:16                     suffix: cmd_suffix
-1:5  - 1:16                       word: word
-1:5  - 1:16                         literal `plain=value`
-1:16 - 2:0      trailing: linebreak
-1:16 - 2:0        newline_list
-1:16 - 2:0          "\n"
-
-==================
-backquotes
+Backquotes
 :cst
 ==================
 : `command readonly x=one y=two`
 
-------------------
+---
 
 0:0  - 1:0    program
 0:0  - 0:32     commands: complete_commands
@@ -705,80 +617,14 @@ backquotes
 0:32 - 1:0          "\n"
 
 ==================
-nested backquotes
-:cst
-==================
-: `echo \`command export x=one\``
-
-------------------
-
-0:0  - 1:0    program
-0:0  - 0:33     commands: complete_commands
-0:0  - 0:33       command: complete_command
-0:0  - 0:33         body: list
-0:0  - 0:33           and_or: and_or
-0:0  - 0:33             pipeline: pipeline
-0:0  - 0:33               sequence: pipe_sequence
-0:0  - 0:33                 command: command
-0:0  - 0:33                   body: simple_command
-0:0  - 0:1                      name: cmd_name
-0:0  - 0:1                        word
-0:0  - 0:1                          literal `:`
-0:1  - 0:33                     suffix: cmd_suffix
-0:2  - 0:33                       word: word
-0:2  - 0:33                         backquote_substitution
-0:2  - 0:3                            "\`"
-0:3  - 0:32                           body: backquote_substitution_body
-0:3  - 0:32                             complete_commands
-0:3  - 0:32                               command: complete_command
-0:3  - 0:32                                 body: list
-0:3  - 0:32                                   and_or: and_or
-0:3  - 0:32                                     pipeline: pipeline
-0:3  - 0:32                                       sequence: pipe_sequence
-0:3  - 0:32                                         command: command
-0:3  - 0:32                                           body: simple_command
-0:3  - 0:7                                              name: cmd_name
-0:3  - 0:7                                                word
-0:3  - 0:7                                                  literal `echo`
-0:7  - 0:32                                             suffix: cmd_suffix
-0:8  - 0:32                                               word: word
-0:8  - 0:32                                                 backquote_substitution
-0:9  - 0:10                                                   "\`"
-0:10 - 0:30                                                   body: backquote_substitution_body
-0:10 - 0:30                                                     complete_commands
-0:10 - 0:30                                                       command: complete_command
-0:10 - 0:30                                                         body: list
-0:10 - 0:30                                                           and_or: and_or
-0:10 - 0:30                                                             pipeline: pipeline
-0:10 - 0:30                                                               sequence: pipe_sequence
-0:10 - 0:30                                                                 command: command
-0:10 - 0:30                                                                   body: simple_command
-0:10 - 0:17                                                                     name: cmd_name
-0:10 - 0:17                                                                       word
-0:10 - 0:17                                                                         literal `command`
-0:17 - 0:30                                                                     suffix: cmd_suffix
-0:18 - 0:24                                                                       word: word
-0:18 - 0:24                                                                         literal `export`
-0:25 - 0:30                                                                       word: word
-0:25 - 0:26                                                                         name: variable_name `x`
-0:26 - 0:27                                                                         "="
-0:27 - 0:30                                                                         value: assignment_value
-0:27 - 0:30                                                                           literal `one`
-0:31 - 0:32                                                   "\`"
-0:32 - 0:33                           "\`"
-0:33 - 1:0      trailing: linebreak
-0:33 - 1:0        newline_list
-0:33 - 1:0          "\n"
-
-==================
-here document body substitution
+Here document body substitution
 :cst
 ==================
 cat <<END
 $(command export x=one)
 END
 
-------------------
+---
 
 0:0  - 3:0    program
 0:0  - 0:9      commands: complete_commands
@@ -834,80 +680,12 @@ END
 2:0  - 2:3                here_document_end_text `END`
 
 ==================
-command boundaries
-:cst
-==================
-export x=1 | echo a=2; command echo b=3 && readonly y=4
-
-------------------
-
-0:0  - 1:0    program
-0:0  - 0:55     commands: complete_commands
-0:0  - 0:55       command: complete_command
-0:0  - 0:55         body: list
-0:0  - 0:21           and_or: and_or
-0:0  - 0:21             pipeline: pipeline
-0:0  - 0:21               sequence: pipe_sequence
-0:0  - 0:10                 command: command
-0:0  - 0:10                   body: simple_command
-0:0  - 0:6                      name: cmd_name
-0:0  - 0:6                        word
-0:0  - 0:6                          literal `export`
-0:6  - 0:10                     suffix: cmd_suffix
-0:7  - 0:10                       word: word
-0:7  - 0:8                          name: variable_name `x`
-0:8  - 0:9                          "="
-0:9  - 0:10                         value: assignment_value
-0:9  - 0:10                           literal `1`
-0:11 - 0:12                 "|"
-0:13 - 0:21                 command: command
-0:13 - 0:21                   body: simple_command
-0:13 - 0:17                     name: cmd_name
-0:13 - 0:17                       word
-0:13 - 0:17                         literal `echo`
-0:17 - 0:21                     suffix: cmd_suffix
-0:18 - 0:21                       word: word
-0:18 - 0:21                         literal `a=2`
-0:21 - 0:22           separator: separator_op
-0:21 - 0:22             ";"
-0:23 - 0:55           and_or: and_or
-0:23 - 0:39             pipeline: pipeline
-0:23 - 0:39               sequence: pipe_sequence
-0:23 - 0:39                 command: command
-0:23 - 0:39                   body: simple_command
-0:23 - 0:30                     name: cmd_name
-0:23 - 0:30                       word
-0:23 - 0:30                         literal `command`
-0:30 - 0:39                     suffix: cmd_suffix
-0:31 - 0:35                       word: word
-0:31 - 0:35                         literal `echo`
-0:36 - 0:39                       word: word
-0:36 - 0:39                         literal `b=3`
-0:40 - 0:42             operator: and_if `&&`
-0:43 - 0:55             pipeline: pipeline
-0:43 - 0:55               sequence: pipe_sequence
-0:43 - 0:55                 command: command
-0:43 - 0:55                   body: simple_command
-0:43 - 0:51                     name: cmd_name
-0:43 - 0:51                       word
-0:43 - 0:51                         literal `readonly`
-0:51 - 0:55                     suffix: cmd_suffix
-0:52 - 0:55                       word: word
-0:52 - 0:53                         name: variable_name `y`
-0:53 - 0:54                         "="
-0:54 - 0:55                         value: assignment_value
-0:54 - 0:55                           literal `4`
-0:55 - 1:0      trailing: linebreak
-0:55 - 1:0        newline_list
-0:55 - 1:0          "\n"
-
-==================
-quoted and dynamic names
+Quoted and dynamic names
 :cst
 ==================
 "export" a=1; \readonly b=2; ex"port" c=3; $cmd d=4; command "$cmd" e=5; command "export" f=6
 
-------------------
+---
 
 0:0  - 1:0    program
 0:0  - 0:93     commands: complete_commands
@@ -1028,12 +806,12 @@ quoted and dynamic names
 0:93 - 1:0          "\n"
 
 ==================
-forwarding options and ordinary names
+Forwarding options and ordinary names
 :cst
 ==================
 command -- export a=1; command -p readonly b=2; command -v export c=3; command echo export d=4; readonlyx e=5
 
-------------------
+---
 
 0:0   - 1:0     program
 0:0   - 0:109     commands: complete_commands
@@ -1123,12 +901,12 @@ command -- export a=1; command -p readonly b=2; command -v export c=3; command e
 0:109 - 1:0           "\n"
 
 ==================
-extension commands
+Extension commands
 :cst
 ==================
 local a=1; declare b=2; typeset c=3; builtin export d=4
 
-------------------
+---
 
 0:0  - 1:0    program
 0:0  - 0:55     commands: complete_commands
@@ -1191,12 +969,12 @@ local a=1; declare b=2; typeset c=3; builtin export d=4
 0:55 - 1:0          "\n"
 
 ==================
-non assignment operands
+Non assignment operands
 :cst
 ==================
 export \x=1 "y=2" $name=3 x\=4 1x=5 x+=6 z=7
 
-------------------
+---
 
 0:0  - 1:0    program
 0:0  - 0:44     commands: complete_commands
@@ -1242,88 +1020,12 @@ export \x=1 "y=2" $name=3 x\=4 1x=5 x+=6 z=7
 0:44 - 1:0          "\n"
 
 ==================
-function names keep declaration contexts inside their bodies
-:cst
-==================
-command() { export x=1; }; Readonly() { :; }
-
-------------------
-
-0:0  - 1:0    program
-0:0  - 0:44     commands: complete_commands
-0:0  - 0:44       command: complete_command
-0:0  - 0:44         body: list
-0:0  - 0:25           and_or: and_or
-0:0  - 0:25             pipeline: pipeline
-0:0  - 0:25               sequence: pipe_sequence
-0:0  - 0:25                 command: command
-0:0  - 0:25                   body: function_definition
-0:0  - 0:7                      name: fname `command`
-0:7  - 0:8                      "("
-0:8  - 0:9                      ")"
-0:10 - 0:25                     body: function_body
-0:10 - 0:25                       body: compound_command
-0:10 - 0:25                         brace_group
-0:10 - 0:11                           "{"
-0:11 - 0:23                           body: compound_list
-0:12 - 0:22                             body: term
-0:12 - 0:22                               and_or: and_or
-0:12 - 0:22                                 pipeline: pipeline
-0:12 - 0:22                                   sequence: pipe_sequence
-0:12 - 0:22                                     command: command
-0:12 - 0:22                                       body: simple_command
-0:12 - 0:18                                         name: cmd_name
-0:12 - 0:18                                           word
-0:12 - 0:18                                             literal `export`
-0:18 - 0:22                                         suffix: cmd_suffix
-0:19 - 0:22                                           word: word
-0:19 - 0:20                                             name: variable_name `x`
-0:20 - 0:21                                             "="
-0:21 - 0:22                                             value: assignment_value
-0:21 - 0:22                                               literal `1`
-0:22 - 0:23                             terminator: separator
-0:22 - 0:23                               operator: separator_op
-0:22 - 0:23                                 ";"
-0:24 - 0:25                           "}"
-0:25 - 0:26           separator: separator_op
-0:25 - 0:26             ";"
-0:27 - 0:44           and_or: and_or
-0:27 - 0:44             pipeline: pipeline
-0:27 - 0:44               sequence: pipe_sequence
-0:27 - 0:44                 command: command
-0:27 - 0:44                   body: function_definition
-0:27 - 0:35                     name: fname `Readonly`
-0:35 - 0:36                     "("
-0:36 - 0:37                     ")"
-0:38 - 0:44                     body: function_body
-0:38 - 0:44                       body: compound_command
-0:38 - 0:44                         brace_group
-0:38 - 0:39                           "{"
-0:39 - 0:42                           body: compound_list
-0:40 - 0:41                             body: term
-0:40 - 0:41                               and_or: and_or
-0:40 - 0:41                                 pipeline: pipeline
-0:40 - 0:41                                   sequence: pipe_sequence
-0:40 - 0:41                                     command: command
-0:40 - 0:41                                       body: simple_command
-0:40 - 0:41                                         name: cmd_name
-0:40 - 0:41                                           word
-0:40 - 0:41                                             literal `:`
-0:41 - 0:42                             terminator: separator
-0:41 - 0:42                               operator: separator_op
-0:41 - 0:42                                 ";"
-0:43 - 0:44                           "}"
-0:44 - 1:0      trailing: linebreak
-0:44 - 1:0        newline_list
-0:44 - 1:0          "\n"
-
-==================
-declaration values
+Declaration values
 :cst
 ==================
 export x=~/bin:~user y="${v:-ok}" z=$((1+2)) g=[a-z]*
 
-------------------
+---
 
 0:0  - 1:0    program
 0:0  - 0:53     commands: complete_commands
@@ -1396,39 +1098,11 @@ export x=~/bin:~user y="${v:-ok}" z=$((1+2)) g=[a-z]*
 0:53 - 1:0          "\n"
 
 ==================
-empty quotes retain the declaration name
-==================
-''export X=~
-
-------------------
-
-(program
-  (complete_commands
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (simple_command
-                  (cmd_name
-                    (word
-                      (single_quoted)
-                      (literal)))
-                  (cmd_suffix
-                    (word
-                      (variable_name)
-                      (assignment_value
-                        (tilde_expansion))))))))))))
-  (linebreak
-    (newline_list)))
-
-==================
-dollar quote decoding recognizes declaration names
+Dollar quote decoding recognizes declaration names
 ==================
 $'\x65xport' X=~
 
-------------------
+---
 
 (program
   (complete_commands
@@ -1453,11 +1127,11 @@ $'\x65xport' X=~
     (newline_list)))
 
 ==================
-quoted command forwards to a quoted declaration name
+Quoted command forwards to a quoted declaration name
 ==================
 "command" 'readonly' X=~
 
-------------------
+---
 
 (program
   (complete_commands
@@ -1484,11 +1158,11 @@ quoted command forwards to a quoted declaration name
     (newline_list)))
 
 ==================
-dynamic command names do not infer declarations
+Dynamic command names do not infer declarations
 ==================
 "${cmd:-export}" X=~
 
-------------------
+---
 
 (program
   (complete_commands
@@ -1514,11 +1188,11 @@ dynamic command names do not infer declarations
     (newline_list)))
 
 ==================
-a quoted declaration prefix is not a complete utility name
+A quoted declaration prefix is not a complete utility name
 ==================
 "export"suffix X=~
 
-------------------
+---
 
 (program
   (complete_commands
@@ -1539,3 +1213,329 @@ a quoted declaration prefix is not a complete utility name
                       (literal)))))))))))
   (linebreak
     (newline_list)))
+
+==================
+Nested substitutions
+:cst
+==================
+export outer="$(echo no=value; readonly inner=ok)" after=ok
+echo plain=value
+
+---
+
+0:0  - 2:0    program
+0:0  - 1:16     commands: complete_commands
+0:0  - 0:59       command: complete_command
+0:0  - 0:59         body: list
+0:0  - 0:59           and_or: and_or
+0:0  - 0:59             pipeline: pipeline
+0:0  - 0:59               sequence: pipe_sequence
+0:0  - 0:59                 command: command
+0:0  - 0:59                   body: simple_command
+0:0  - 0:6                      name: cmd_name
+0:0  - 0:6                        word
+0:0  - 0:6                          literal `export`
+0:6  - 0:59                     suffix: cmd_suffix
+0:7  - 0:50                       word: word
+0:7  - 0:12                         name: variable_name `outer`
+0:12 - 0:13                         "="
+0:13 - 0:50                         value: assignment_value
+0:13 - 0:50                           double_quoted
+0:13 - 0:14                             "\""
+0:14 - 0:49                             command_substitution
+0:14 - 0:15                               "$"
+0:15 - 0:16                               "("
+0:16 - 0:48                               body: command_substitution_body
+0:16 - 0:48                                 complete_commands
+0:16 - 0:48                                   command: complete_command
+0:16 - 0:48                                     body: list
+0:16 - 0:29                                       and_or: and_or
+0:16 - 0:29                                         pipeline: pipeline
+0:16 - 0:29                                           sequence: pipe_sequence
+0:16 - 0:29                                             command: command
+0:16 - 0:29                                               body: simple_command
+0:16 - 0:20                                                 name: cmd_name
+0:16 - 0:20                                                   word
+0:16 - 0:20                                                     literal `echo`
+0:20 - 0:29                                                 suffix: cmd_suffix
+0:21 - 0:29                                                   word: word
+0:21 - 0:29                                                     literal `no=value`
+0:29 - 0:30                                       separator: separator_op
+0:29 - 0:30                                         ";"
+0:31 - 0:48                                       and_or: and_or
+0:31 - 0:48                                         pipeline: pipeline
+0:31 - 0:48                                           sequence: pipe_sequence
+0:31 - 0:48                                             command: command
+0:31 - 0:48                                               body: simple_command
+0:31 - 0:39                                                 name: cmd_name
+0:31 - 0:39                                                   word
+0:31 - 0:39                                                     literal `readonly`
+0:39 - 0:48                                                 suffix: cmd_suffix
+0:40 - 0:48                                                   word: word
+0:40 - 0:45                                                     name: variable_name `inner`
+0:45 - 0:46                                                     "="
+0:46 - 0:48                                                     value: assignment_value
+0:46 - 0:48                                                       literal `ok`
+0:48 - 0:49                               ")"
+0:49 - 0:50                             "\""
+0:51 - 0:59                       word: word
+0:51 - 0:56                         name: variable_name `after`
+0:56 - 0:57                         "="
+0:57 - 0:59                         value: assignment_value
+0:57 - 0:59                           literal `ok`
+0:59 - 1:0        separator: newline_list
+0:59 - 1:0          "\n"
+1:0  - 1:16       command: complete_command
+1:0  - 1:16         body: list
+1:0  - 1:16           and_or: and_or
+1:0  - 1:16             pipeline: pipeline
+1:0  - 1:16               sequence: pipe_sequence
+1:0  - 1:16                 command: command
+1:0  - 1:16                   body: simple_command
+1:0  - 1:4                      name: cmd_name
+1:0  - 1:4                        word
+1:0  - 1:4                          literal `echo`
+1:4  - 1:16                     suffix: cmd_suffix
+1:5  - 1:16                       word: word
+1:5  - 1:16                         literal `plain=value`
+1:16 - 2:0      trailing: linebreak
+1:16 - 2:0        newline_list
+1:16 - 2:0          "\n"
+
+==================
+Nested backquotes
+:cst
+==================
+: `echo \`command export x=one\``
+
+---
+
+0:0  - 1:0    program
+0:0  - 0:33     commands: complete_commands
+0:0  - 0:33       command: complete_command
+0:0  - 0:33         body: list
+0:0  - 0:33           and_or: and_or
+0:0  - 0:33             pipeline: pipeline
+0:0  - 0:33               sequence: pipe_sequence
+0:0  - 0:33                 command: command
+0:0  - 0:33                   body: simple_command
+0:0  - 0:1                      name: cmd_name
+0:0  - 0:1                        word
+0:0  - 0:1                          literal `:`
+0:1  - 0:33                     suffix: cmd_suffix
+0:2  - 0:33                       word: word
+0:2  - 0:33                         backquote_substitution
+0:2  - 0:3                            "\`"
+0:3  - 0:32                           body: backquote_substitution_body
+0:3  - 0:32                             complete_commands
+0:3  - 0:32                               command: complete_command
+0:3  - 0:32                                 body: list
+0:3  - 0:32                                   and_or: and_or
+0:3  - 0:32                                     pipeline: pipeline
+0:3  - 0:32                                       sequence: pipe_sequence
+0:3  - 0:32                                         command: command
+0:3  - 0:32                                           body: simple_command
+0:3  - 0:7                                              name: cmd_name
+0:3  - 0:7                                                word
+0:3  - 0:7                                                  literal `echo`
+0:7  - 0:32                                             suffix: cmd_suffix
+0:8  - 0:32                                               word: word
+0:8  - 0:32                                                 backquote_substitution
+0:9  - 0:10                                                   "\`"
+0:10 - 0:30                                                   body: backquote_substitution_body
+0:10 - 0:30                                                     complete_commands
+0:10 - 0:30                                                       command: complete_command
+0:10 - 0:30                                                         body: list
+0:10 - 0:30                                                           and_or: and_or
+0:10 - 0:30                                                             pipeline: pipeline
+0:10 - 0:30                                                               sequence: pipe_sequence
+0:10 - 0:30                                                                 command: command
+0:10 - 0:30                                                                   body: simple_command
+0:10 - 0:17                                                                     name: cmd_name
+0:10 - 0:17                                                                       word
+0:10 - 0:17                                                                         literal `command`
+0:17 - 0:30                                                                     suffix: cmd_suffix
+0:18 - 0:24                                                                       word: word
+0:18 - 0:24                                                                         literal `export`
+0:25 - 0:30                                                                       word: word
+0:25 - 0:26                                                                         name: variable_name `x`
+0:26 - 0:27                                                                         "="
+0:27 - 0:30                                                                         value: assignment_value
+0:27 - 0:30                                                                           literal `one`
+0:31 - 0:32                                                   "\`"
+0:32 - 0:33                           "\`"
+0:33 - 1:0      trailing: linebreak
+0:33 - 1:0        newline_list
+0:33 - 1:0          "\n"
+
+==================
+Command boundaries
+:cst
+==================
+export x=1 | echo a=2; command echo b=3 && readonly y=4
+
+---
+
+0:0  - 1:0    program
+0:0  - 0:55     commands: complete_commands
+0:0  - 0:55       command: complete_command
+0:0  - 0:55         body: list
+0:0  - 0:21           and_or: and_or
+0:0  - 0:21             pipeline: pipeline
+0:0  - 0:21               sequence: pipe_sequence
+0:0  - 0:10                 command: command
+0:0  - 0:10                   body: simple_command
+0:0  - 0:6                      name: cmd_name
+0:0  - 0:6                        word
+0:0  - 0:6                          literal `export`
+0:6  - 0:10                     suffix: cmd_suffix
+0:7  - 0:10                       word: word
+0:7  - 0:8                          name: variable_name `x`
+0:8  - 0:9                          "="
+0:9  - 0:10                         value: assignment_value
+0:9  - 0:10                           literal `1`
+0:11 - 0:12                 "|"
+0:13 - 0:21                 command: command
+0:13 - 0:21                   body: simple_command
+0:13 - 0:17                     name: cmd_name
+0:13 - 0:17                       word
+0:13 - 0:17                         literal `echo`
+0:17 - 0:21                     suffix: cmd_suffix
+0:18 - 0:21                       word: word
+0:18 - 0:21                         literal `a=2`
+0:21 - 0:22           separator: separator_op
+0:21 - 0:22             ";"
+0:23 - 0:55           and_or: and_or
+0:23 - 0:39             pipeline: pipeline
+0:23 - 0:39               sequence: pipe_sequence
+0:23 - 0:39                 command: command
+0:23 - 0:39                   body: simple_command
+0:23 - 0:30                     name: cmd_name
+0:23 - 0:30                       word
+0:23 - 0:30                         literal `command`
+0:30 - 0:39                     suffix: cmd_suffix
+0:31 - 0:35                       word: word
+0:31 - 0:35                         literal `echo`
+0:36 - 0:39                       word: word
+0:36 - 0:39                         literal `b=3`
+0:40 - 0:42             operator: and_if `&&`
+0:43 - 0:55             pipeline: pipeline
+0:43 - 0:55               sequence: pipe_sequence
+0:43 - 0:55                 command: command
+0:43 - 0:55                   body: simple_command
+0:43 - 0:51                     name: cmd_name
+0:43 - 0:51                       word
+0:43 - 0:51                         literal `readonly`
+0:51 - 0:55                     suffix: cmd_suffix
+0:52 - 0:55                       word: word
+0:52 - 0:53                         name: variable_name `y`
+0:53 - 0:54                         "="
+0:54 - 0:55                         value: assignment_value
+0:54 - 0:55                           literal `4`
+0:55 - 1:0      trailing: linebreak
+0:55 - 1:0        newline_list
+0:55 - 1:0          "\n"
+
+==================
+Empty quotes retain the declaration name
+==================
+''export X=~
+
+---
+
+(program
+  (complete_commands
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (simple_command
+                  (cmd_name
+                    (word
+                      (single_quoted)
+                      (literal)))
+                  (cmd_suffix
+                    (word
+                      (variable_name)
+                      (assignment_value
+                        (tilde_expansion))))))))))))
+  (linebreak
+    (newline_list)))
+
+==================
+Function names keep declaration contexts inside their bodies
+:cst
+==================
+command() { export x=1; }; Readonly() { :; }
+
+---
+
+0:0  - 1:0    program
+0:0  - 0:44     commands: complete_commands
+0:0  - 0:44       command: complete_command
+0:0  - 0:44         body: list
+0:0  - 0:25           and_or: and_or
+0:0  - 0:25             pipeline: pipeline
+0:0  - 0:25               sequence: pipe_sequence
+0:0  - 0:25                 command: command
+0:0  - 0:25                   body: function_definition
+0:0  - 0:7                      name: fname `command`
+0:7  - 0:8                      "("
+0:8  - 0:9                      ")"
+0:10 - 0:25                     body: function_body
+0:10 - 0:25                       body: compound_command
+0:10 - 0:25                         brace_group
+0:10 - 0:11                           "{"
+0:11 - 0:23                           body: compound_list
+0:12 - 0:22                             body: term
+0:12 - 0:22                               and_or: and_or
+0:12 - 0:22                                 pipeline: pipeline
+0:12 - 0:22                                   sequence: pipe_sequence
+0:12 - 0:22                                     command: command
+0:12 - 0:22                                       body: simple_command
+0:12 - 0:18                                         name: cmd_name
+0:12 - 0:18                                           word
+0:12 - 0:18                                             literal `export`
+0:18 - 0:22                                         suffix: cmd_suffix
+0:19 - 0:22                                           word: word
+0:19 - 0:20                                             name: variable_name `x`
+0:20 - 0:21                                             "="
+0:21 - 0:22                                             value: assignment_value
+0:21 - 0:22                                               literal `1`
+0:22 - 0:23                             terminator: separator
+0:22 - 0:23                               operator: separator_op
+0:22 - 0:23                                 ";"
+0:24 - 0:25                           "}"
+0:25 - 0:26           separator: separator_op
+0:25 - 0:26             ";"
+0:27 - 0:44           and_or: and_or
+0:27 - 0:44             pipeline: pipeline
+0:27 - 0:44               sequence: pipe_sequence
+0:27 - 0:44                 command: command
+0:27 - 0:44                   body: function_definition
+0:27 - 0:35                     name: fname `Readonly`
+0:35 - 0:36                     "("
+0:36 - 0:37                     ")"
+0:38 - 0:44                     body: function_body
+0:38 - 0:44                       body: compound_command
+0:38 - 0:44                         brace_group
+0:38 - 0:39                           "{"
+0:39 - 0:42                           body: compound_list
+0:40 - 0:41                             body: term
+0:40 - 0:41                               and_or: and_or
+0:40 - 0:41                                 pipeline: pipeline
+0:40 - 0:41                                   sequence: pipe_sequence
+0:40 - 0:41                                     command: command
+0:40 - 0:41                                       body: simple_command
+0:40 - 0:41                                         name: cmd_name
+0:40 - 0:41                                           word
+0:40 - 0:41                                             literal `:`
+0:41 - 0:42                             terminator: separator
+0:41 - 0:42                               operator: separator_op
+0:41 - 0:42                                 ";"
+0:43 - 0:44                           "}"
+0:44 - 1:0      trailing: linebreak
+0:44 - 1:0        newline_list
+0:44 - 1:0          "\n"

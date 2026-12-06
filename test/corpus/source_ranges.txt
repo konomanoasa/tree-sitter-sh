@@ -1,5 +1,5 @@
 ==================
-lexical source leaves
+Lexical source leaves
 :cst
 ==================
 : abc:def=a~b
@@ -12,7 +12,7 @@ cat <<$
 \q$
 $
 
-------------------
+---
 
 0:0  - 9:0    program
 0:0  - 6:7      commands: complete_commands
@@ -249,7 +249,7 @@ $
 8:0  - 8:1                here_document_end_text `$`
 
 ==================
-source delimiters
+Source delimiters
 :cst
 ==================
 printf x$x
@@ -257,7 +257,7 @@ echo `inner`
 echo `printf \`nested\` \$name`
 echo ${x} $(x) $((1))
 
-------------------
+---
 
 0:0  - 4:0    program
 0:0  - 3:21     commands: complete_commands

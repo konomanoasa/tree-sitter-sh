@@ -1,5 +1,5 @@
 ==================
-multiple here-documents are collected in declaration order
+Multiple here-documents are collected in declaration order
 ==================
 
 cat 3<<FIRST middle <<-SECOND >output
@@ -9,7 +9,7 @@ FIRST
 	SECOND
 next
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -73,7 +73,256 @@ next
     (newline_list)))
 
 ==================
-the complete command is parsed before its here-document body
+A trailing blank stays with its here-document sequence
+==================
+
+cat <<END 
+body
+END
+second
+
+---
+
+(program
+  leading: (linebreak
+    (newline_list))
+  commands: (complete_commands
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  name: (cmd_name
+                    (word
+                      (literal)))
+                  suffix: (cmd_suffix
+                    redirect: (io_redirect
+                      body: (io_here
+                        operator: (dless)
+                        end: (here_end
+                          word: (word
+                            (here_end_text)))))))))))))
+    separator: (newline_list
+      (here_document_sequence
+        line_end: (here_document_line_end)
+        document: (here_document
+          body: (here_document_body
+            (here_document_text))
+          end: (here_document_end
+            (here_document_end_text)))))
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  name: (cmd_name
+                    (word
+                      (literal)))))))))))
+  trailing: (linebreak
+    (newline_list)))
+
+==================
+EOF accepts an unstarted document: multiple declarations, suffix ""
+==================
+cat <<FIRST <<SECOND
+---
+
+(program
+  (complete_commands
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (simple_command
+                  (cmd_name
+                    (word
+                      (literal)))
+                  (cmd_suffix
+                    (io_redirect
+                      (io_here
+                        (dless)
+                        (here_end
+                          (word
+                            (here_end_text)))))
+                    (io_redirect
+                      (io_here
+                        (dless)
+                        (here_end
+                          (word
+                            (here_end_text)))))))))))))))
+
+==================
+EOF accepts a started document: multiple declarations, suffix "\n"
+==================
+cat <<FIRST <<SECOND
+
+---
+
+(program
+  (complete_commands
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (simple_command
+                  (cmd_name
+                    (word
+                      (literal)))
+                  (cmd_suffix
+                    (io_redirect
+                      (io_here
+                        (dless)
+                        (here_end
+                          (word
+                            (here_end_text)))))
+                    (io_redirect
+                      (io_here
+                        (dless)
+                        (here_end
+                          (word
+                            (here_end_text))))))))))))))
+  (linebreak
+    (newline_list
+      (here_document_sequence
+        (here_document_line_end)
+        (here_document)
+        (here_document)))))
+
+==================
+EOF accepts a started document: multiple declarations, suffix "\nbody"
+==================
+cat <<FIRST <<SECOND
+body
+---
+
+(program
+  (complete_commands
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (simple_command
+                  (cmd_name
+                    (word
+                      (literal)))
+                  (cmd_suffix
+                    (io_redirect
+                      (io_here
+                        (dless)
+                        (here_end
+                          (word
+                            (here_end_text)))))
+                    (io_redirect
+                      (io_here
+                        (dless)
+                        (here_end
+                          (word
+                            (here_end_text))))))))))))))
+  (linebreak
+    (newline_list
+      (here_document_sequence
+        (here_document_line_end)
+        (here_document
+          (here_document_body
+            (here_document_text)))
+        (here_document)))))
+
+==================
+EOF accepts a started document: multiple declarations, suffix "\nbody\n"
+==================
+cat <<FIRST <<SECOND
+body
+
+---
+
+(program
+  (complete_commands
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (simple_command
+                  (cmd_name
+                    (word
+                      (literal)))
+                  (cmd_suffix
+                    (io_redirect
+                      (io_here
+                        (dless)
+                        (here_end
+                          (word
+                            (here_end_text)))))
+                    (io_redirect
+                      (io_here
+                        (dless)
+                        (here_end
+                          (word
+                            (here_end_text))))))))))))))
+  (linebreak
+    (newline_list
+      (here_document_sequence
+        (here_document_line_end)
+        (here_document
+          (here_document_body
+            (here_document_text)))
+        (here_document)))))
+
+==================
+The next queued body accepts EOF after a real terminator
+==================
+cat <<FIRST <<SECOND
+FIRST
+
+---
+
+(program
+  (complete_commands
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (simple_command
+                  (cmd_name
+                    (word
+                      (literal)))
+                  (cmd_suffix
+                    (io_redirect
+                      (io_here
+                        (dless)
+                        (here_end
+                          (word
+                            (here_end_text)))))
+                    (io_redirect
+                      (io_here
+                        (dless)
+                        (here_end
+                          (word
+                            (here_end_text))))))))))))))
+  (linebreak
+    (newline_list
+      (here_document_sequence
+        (here_document_line_end)
+        (here_document
+          (here_document_end
+            (here_document_end_text)))
+        (here_document)))))
+
+==================
+The complete command is parsed before its here-document body
 ==================
 
 cat <<EOF | tr a b && printf done
@@ -81,7 +330,7 @@ body
 EOF
 next
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -147,7 +396,7 @@ next
     (newline_list)))
 
 ==================
-a here-document can occupy a pipeline linebreak
+A here-document can occupy a pipeline linebreak
 ==================
 
 cat <<EOF |
@@ -155,7 +404,7 @@ body
 EOF
 tr a b
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -201,7 +450,7 @@ tr a b
     (newline_list)))
 
 ==================
-a substitution newline does not start an enclosing here-document body
+A substitution newline does not start an enclosing here-document body
 ==================
 
 cmd <<E $(x
@@ -209,7 +458,7 @@ y)
 body
 E
 
-------------------
+---
 
 (program
   (linebreak
@@ -268,74 +517,7 @@ E
             (here_document_end_text)))))))
 
 ==================
-a backquote newline does not start an enclosing here-document body
-==================
-
-cmd <<E `x
-y`
-body
-E
-
-------------------
-
-(program
-  (linebreak
-    (newline_list))
-  (complete_commands
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (simple_command
-                  (cmd_name
-                    (word
-                      (literal)))
-                  (cmd_suffix
-                    (io_redirect
-                      (io_here
-                        (dless)
-                        (here_end
-                          (word
-                            (here_end_text)))))
-                    (word
-                      (backquote_substitution
-                        (backquote_substitution_body
-                          (complete_commands
-                            (complete_command
-                              (list
-                                (and_or
-                                  (pipeline
-                                    (pipe_sequence
-                                      (command
-                                        (simple_command
-                                          (cmd_name
-                                            (word
-                                              (literal))))))))))
-                            (newline_list)
-                            (complete_command
-                              (list
-                                (and_or
-                                  (pipeline
-                                    (pipe_sequence
-                                      (command
-                                        (simple_command
-                                          (cmd_name
-                                            (word
-                                              (literal)))))))))))))))))))))))
-  (linebreak
-    (newline_list
-      (here_document_sequence
-        (here_document_line_end)
-        (here_document
-          (here_document_body
-            (here_document_text))
-          (here_document_end
-            (here_document_end_text)))))))
-
-==================
-a term separator continues on the declaring line of a here-document
+A term separator continues on the declaring line of a here-document
 ==================
 
 { cat <<E; b
@@ -343,7 +525,7 @@ x
 E
 }
 
-------------------
+---
 
 (program
   (linebreak
@@ -397,7 +579,7 @@ E
     (newline_list)))
 
 ==================
-an asynchronous separator collects further declarations on one line
+An asynchronous separator collects further declarations on one line
 ==================
 
 { cat <<A & cat <<B; }
@@ -406,7 +588,7 @@ A
 b
 B
 
-------------------
+---
 
 (program
   (linebreak
@@ -472,14 +654,14 @@ B
             (here_document_end_text)))))))
 
 ==================
-a conditional condition holds commands after a here-document separator
+A conditional condition holds commands after a here-document separator
 ==================
 
 if cat <<E; b; then :; fi
 x
 E
 
-------------------
+---
 
 (program
   (linebreak
@@ -548,14 +730,14 @@ E
             (here_document_end_text)))))))
 
 ==================
-a case item body continues after a here-document separator
+A case item body continues after a here-document separator
 ==================
 
 case x in a) cat <<E; b;; esac
 x
 E
 
-------------------
+---
 
 (program
   (linebreak
@@ -619,14 +801,14 @@ E
             (here_document_end_text)))))))
 
 ==================
-an escaped word begins a command after a here-document separator
+An escaped word begins a command after a here-document separator
 ==================
 
 { cat <<E; \b; }
 x
 E
 
-------------------
+---
 
 (program
   (linebreak
@@ -680,67 +862,91 @@ E
             (here_document_end_text)))))))
 
 ==================
-a trailing blank stays with its here-document sequence
+Missing word here document operand before and if
+:error
+==================
+cat <<EOF &&
+body
+EOF
+
+---
+
+==================
+A backquote newline does not start an enclosing here-document body
 ==================
 
-cat <<END 
+cmd <<E `x
+y`
 body
-END
-second
+E
 
-------------------
+---
 
 (program
-  leading: (linebreak
+  (linebreak
     (newline_list))
-  commands: (complete_commands
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  name: (cmd_name
+  (complete_commands
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (simple_command
+                  (cmd_name
                     (word
                       (literal)))
-                  suffix: (cmd_suffix
-                    redirect: (io_redirect
-                      body: (io_here
-                        operator: (dless)
-                        end: (here_end
-                          word: (word
-                            (here_end_text)))))))))))))
-    separator: (newline_list
-      (here_document_sequence
-        line_end: (here_document_line_end)
-        document: (here_document
-          body: (here_document_body
-            (here_document_text))
-          end: (here_document_end
-            (here_document_end_text)))))
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  name: (cmd_name
+                  (cmd_suffix
+                    (io_redirect
+                      (io_here
+                        (dless)
+                        (here_end
+                          (word
+                            (here_end_text)))))
                     (word
-                      (literal)))))))))))
-  trailing: (linebreak
-    (newline_list)))
+                      (backquote_substitution
+                        (backquote_substitution_body
+                          (complete_commands
+                            (complete_command
+                              (list
+                                (and_or
+                                  (pipeline
+                                    (pipe_sequence
+                                      (command
+                                        (simple_command
+                                          (cmd_name
+                                            (word
+                                              (literal))))))))))
+                            (newline_list)
+                            (complete_command
+                              (list
+                                (and_or
+                                  (pipeline
+                                    (pipe_sequence
+                                      (command
+                                        (simple_command
+                                          (cmd_name
+                                            (word
+                                              (literal)))))))))))))))))))))))
+  (linebreak
+    (newline_list
+      (here_document_sequence
+        (here_document_line_end)
+        (here_document
+          (here_document_body
+            (here_document_text))
+          (here_document_end
+            (here_document_end_text)))))))
 
 ==================
-here backquote final
+Here backquote final
 ==================
 cmd <<E `x
 y`
 body
 E
 
-------------------
+---
 
 (program
   (complete_commands
@@ -797,220 +1003,12 @@ E
             (here_document_end_text)))))))
 
 ==================
-missing word here document operand before and if
-:error
-==================
-cat <<EOF &&
-body
-EOF
-
-------------------
-
-
-
-==================
-EOF accepts an unstarted document: multiple declarations, suffix ""
-==================
-cat <<FIRST <<SECOND
-------------------
-
-(program
-  (complete_commands
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (simple_command
-                  (cmd_name
-                    (word
-                      (literal)))
-                  (cmd_suffix
-                    (io_redirect
-                      (io_here
-                        (dless)
-                        (here_end
-                          (word
-                            (here_end_text)))))
-                    (io_redirect
-                      (io_here
-                        (dless)
-                        (here_end
-                          (word
-                            (here_end_text)))))))))))))))
-
-==================
-EOF accepts a started document: multiple declarations, suffix "\n"
-==================
-cat <<FIRST <<SECOND
-
-------------------
-
-(program
-  (complete_commands
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (simple_command
-                  (cmd_name
-                    (word
-                      (literal)))
-                  (cmd_suffix
-                    (io_redirect
-                      (io_here
-                        (dless)
-                        (here_end
-                          (word
-                            (here_end_text)))))
-                    (io_redirect
-                      (io_here
-                        (dless)
-                        (here_end
-                          (word
-                            (here_end_text))))))))))))))
-  (linebreak
-    (newline_list
-      (here_document_sequence
-        (here_document_line_end)
-        (here_document)
-        (here_document)))))
-
-==================
-EOF accepts a started document: multiple declarations, suffix "\nbody"
-==================
-cat <<FIRST <<SECOND
-body
-------------------
-
-(program
-  (complete_commands
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (simple_command
-                  (cmd_name
-                    (word
-                      (literal)))
-                  (cmd_suffix
-                    (io_redirect
-                      (io_here
-                        (dless)
-                        (here_end
-                          (word
-                            (here_end_text)))))
-                    (io_redirect
-                      (io_here
-                        (dless)
-                        (here_end
-                          (word
-                            (here_end_text))))))))))))))
-  (linebreak
-    (newline_list
-      (here_document_sequence
-        (here_document_line_end)
-        (here_document
-          (here_document_body
-            (here_document_text)))
-        (here_document)))))
-
-==================
-EOF accepts a started document: multiple declarations, suffix "\nbody\n"
-==================
-cat <<FIRST <<SECOND
-body
-
-------------------
-
-(program
-  (complete_commands
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (simple_command
-                  (cmd_name
-                    (word
-                      (literal)))
-                  (cmd_suffix
-                    (io_redirect
-                      (io_here
-                        (dless)
-                        (here_end
-                          (word
-                            (here_end_text)))))
-                    (io_redirect
-                      (io_here
-                        (dless)
-                        (here_end
-                          (word
-                            (here_end_text))))))))))))))
-  (linebreak
-    (newline_list
-      (here_document_sequence
-        (here_document_line_end)
-        (here_document
-          (here_document_body
-            (here_document_text)))
-        (here_document)))))
-
-==================
-the next queued body accepts EOF after a real terminator
-==================
-cat <<FIRST <<SECOND
-FIRST
-
-------------------
-
-(program
-  (complete_commands
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (simple_command
-                  (cmd_name
-                    (word
-                      (literal)))
-                  (cmd_suffix
-                    (io_redirect
-                      (io_here
-                        (dless)
-                        (here_end
-                          (word
-                            (here_end_text)))))
-                    (io_redirect
-                      (io_here
-                        (dless)
-                        (here_end
-                          (word
-                            (here_end_text))))))))))))))
-  (linebreak
-    (newline_list
-      (here_document_sequence
-        (here_document_line_end)
-        (here_document
-          (here_document_end
-            (here_document_end_text)))
-        (here_document)))))
-
-==================
 EOF accepts an unstarted document: later declaration
 ==================
 cat <<FIRST
 FIRST
 cat <<SECOND
-------------------
+---
 
 (program
   (complete_commands

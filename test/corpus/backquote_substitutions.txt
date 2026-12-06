@@ -1,10 +1,10 @@
 ==================
-backquote substitution exposes escapes and nested expansions
+Backquote substitution exposes escapes and nested expansions
 ==================
 
 echo `printf \`value\` ${name} $(other) \${escaped} \$(nested)`
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -88,12 +88,12 @@ echo `printf \`value\` ${name} $(other) \${escaped} \$(nested)`
     (newline_list)))
 
 ==================
-legacy backquotes preserve three nested substitutions
+Legacy backquotes preserve three nested substitutions
 ==================
 
 echo `one \`two \\\`three\\\` two\` one`
 
-------------------
+---
 
 (program
   (linebreak
@@ -162,14 +162,163 @@ echo `one \`two \\\`three\\\` two\` one`
     (newline_list)))
 
 ==================
-backquote quote removal follows the enclosing double-quote context
+Leading escaped pairs precede a nested closing spelling
+==================
+
+echo `a \`b \\\\\\\\\` c`
+
+---
+
+(program
+  (linebreak
+    (newline_list))
+  (complete_commands
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (simple_command
+                  (cmd_name
+                    (word
+                      (literal)))
+                  (cmd_suffix
+                    (word
+                      (backquote_substitution
+                        (backquote_substitution_body
+                          (complete_commands
+                            (complete_command
+                              (list
+                                (and_or
+                                  (pipeline
+                                    (pipe_sequence
+                                      (command
+                                        (simple_command
+                                          (cmd_name
+                                            (word
+                                              (literal)))
+                                          (cmd_suffix
+                                            (word
+                                              (backquote_substitution
+                                                (backquote_substitution_body
+                                                  (complete_commands
+                                                    (complete_command
+                                                      (list
+                                                        (and_or
+                                                          (pipeline
+                                                            (pipe_sequence
+                                                              (command
+                                                                (simple_command
+                                                                  (cmd_name
+                                                                    (word
+                                                                      (literal)))
+                                                                  (cmd_suffix
+                                                                    (word
+                                                                      (escaped_character))))))))))))))
+                                            (word
+                                              (literal)))))))))))))))))))))))
+  (linebreak
+    (newline_list)))
+
+==================
+Keywords end immediately before a nested backquote closer
+==================
+
+: `: \`if :; then :; fi\``
+
+---
+
+(program
+  (linebreak
+    (newline_list))
+  (complete_commands
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (simple_command
+                  (cmd_name
+                    (word
+                      (literal)))
+                  (cmd_suffix
+                    (word
+                      (backquote_substitution
+                        (backquote_substitution_body
+                          (complete_commands
+                            (complete_command
+                              (list
+                                (and_or
+                                  (pipeline
+                                    (pipe_sequence
+                                      (command
+                                        (simple_command
+                                          (cmd_name
+                                            (word
+                                              (literal)))
+                                          (cmd_suffix
+                                            (word
+                                              (backquote_substitution
+                                                (backquote_substitution_body
+                                                  (complete_commands
+                                                    (complete_command
+                                                      (list
+                                                        (and_or
+                                                          (pipeline
+                                                            (pipe_sequence
+                                                              (command
+                                                                (compound_command
+                                                                  (if_clause
+                                                                    (if_keyword)
+                                                                    (compound_list
+                                                                      (term
+                                                                        (and_or
+                                                                          (pipeline
+                                                                            (pipe_sequence
+                                                                              (command
+                                                                                (simple_command
+                                                                                  (cmd_name
+                                                                                    (word
+                                                                                      (literal)))))))))
+                                                                      (separator
+                                                                        (separator_op)))
+                                                                    (then_keyword)
+                                                                    (compound_list
+                                                                      (term
+                                                                        (and_or
+                                                                          (pipeline
+                                                                            (pipe_sequence
+                                                                              (command
+                                                                                (simple_command
+                                                                                  (cmd_name
+                                                                                    (word
+                                                                                      (literal)))))))))
+                                                                      (separator
+                                                                        (separator_op)))
+                                                                    (fi_keyword))))))))))))))))))))))))))))))))))
+  (linebreak
+    (newline_list)))
+
+==================
+A bare backtick cannot close an escaped nested substitution
+:error
+==================
+
+echo `\`a`b`
+
+---
+
+==================
+Backquote quote removal follows the enclosing double-quote context
 ==================
 
 echo "`printf %s \"a b\"`"
 echo `printf %s \"a b\"`
 echo "`echo \`printf %s \"a b\"\``"
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -294,13 +443,13 @@ echo "`echo \`printf %s \"a b\"\``"
     (newline_list)))
 
 ==================
-escape runs before ordinary characters fold through enclosing backquotes
+Escape runs before ordinary characters fold through enclosing backquotes
 ==================
 
 echo `printf %s \; a\\ b \\) "x\\"y" \\; :`
 echo `echo \`printf %s \\\\\; :\``
 
-------------------
+---
 
 (program
   (linebreak
@@ -410,12 +559,12 @@ echo `echo \`printf %s \\\\\; :\``
     (newline_list)))
 
 ==================
-a content escape run keeps the backquote literal at every level
+A content escape run keeps the backquote literal at every level
 ==================
 
 echo `echo \\\`date\\\``
 
-------------------
+---
 
 (program
   (linebreak
@@ -455,100 +604,12 @@ echo `echo \\\`date\\\``
     (newline_list)))
 
 ==================
-an odd content run keeps the dollar sign literal
-==================
-
-echo `echo \\\$x`
-
-------------------
-
-(program
-  (linebreak
-    (newline_list))
-  (complete_commands
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (simple_command
-                  (cmd_name
-                    (word
-                      (literal)))
-                  (cmd_suffix
-                    (word
-                      (backquote_substitution
-                        (backquote_substitution_body
-                          (complete_commands
-                            (complete_command
-                              (list
-                                (and_or
-                                  (pipeline
-                                    (pipe_sequence
-                                      (command
-                                        (simple_command
-                                          (cmd_name
-                                            (word
-                                              (literal)))
-                                          (cmd_suffix
-                                            (word
-                                              (escaped_character)
-                                              (literal)))))))))))))))))))))))
-  (linebreak
-    (newline_list)))
-
-==================
-an even content run keeps the dollar sign literal
-==================
-
-echo `echo \\$x`
-
-------------------
-
-(program
-  (linebreak
-    (newline_list))
-  (complete_commands
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (simple_command
-                  (cmd_name
-                    (word
-                      (literal)))
-                  (cmd_suffix
-                    (word
-                      (backquote_substitution
-                        (backquote_substitution_body
-                          (complete_commands
-                            (complete_command
-                              (list
-                                (and_or
-                                  (pipeline
-                                    (pipe_sequence
-                                      (command
-                                        (simple_command
-                                          (cmd_name
-                                            (word
-                                              (literal)))
-                                          (cmd_suffix
-                                            (word
-                                              (escaped_character)
-                                              (literal)))))))))))))))))))))))
-  (linebreak
-    (newline_list)))
-
-==================
-escaped pairs before a deferred dollar sign stay body content
+Escaped pairs before a deferred dollar sign stay body content
 ==================
 
 echo `echo \\\\\$x`
 
-------------------
+---
 
 (program
   (linebreak
@@ -588,72 +649,12 @@ echo `echo \\\\\$x`
     (newline_list)))
 
 ==================
-leading escaped pairs precede a nested closing spelling
-==================
-
-echo `a \`b \\\\\\\\\` c`
-
-------------------
-
-(program
-  (linebreak
-    (newline_list))
-  (complete_commands
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (simple_command
-                  (cmd_name
-                    (word
-                      (literal)))
-                  (cmd_suffix
-                    (word
-                      (backquote_substitution
-                        (backquote_substitution_body
-                          (complete_commands
-                            (complete_command
-                              (list
-                                (and_or
-                                  (pipeline
-                                    (pipe_sequence
-                                      (command
-                                        (simple_command
-                                          (cmd_name
-                                            (word
-                                              (literal)))
-                                          (cmd_suffix
-                                            (word
-                                              (backquote_substitution
-                                                (backquote_substitution_body
-                                                  (complete_commands
-                                                    (complete_command
-                                                      (list
-                                                        (and_or
-                                                          (pipeline
-                                                            (pipe_sequence
-                                                              (command
-                                                                (simple_command
-                                                                  (cmd_name
-                                                                    (word
-                                                                      (literal)))
-                                                                  (cmd_suffix
-                                                                    (word
-                                                                      (escaped_character))))))))))))))
-                                            (word
-                                              (literal)))))))))))))))))))))))
-  (linebreak
-    (newline_list)))
-
-==================
-an escaped-backslash word precedes the closing backquote
+An escaped-backslash word precedes the closing backquote
 ==================
 
 echo `p \\\\` end
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -693,7 +694,7 @@ echo `p \\\\` end
     (newline_list)))
 
 ==================
-a backquote closer ends a substitution at every command position
+A backquote closer ends a substitution at every command position
 ==================
 
 x=`
@@ -701,7 +702,7 @@ foo
 `
 echo `a;`
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -766,12 +767,12 @@ echo `a;`
     (newline_list)))
 
 ==================
-a backquote closer ends a tilde prefix
+A backquote closer ends a tilde prefix
 ==================
 
 echo `echo ~user`
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -811,12 +812,12 @@ echo `echo ~user`
     (newline_list)))
 
 ==================
-a backquote closer ends a compound command reserved word
+A backquote closer ends a compound command reserved word
 ==================
 
 echo `if a; then b; fi`
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -876,73 +877,13 @@ echo `if a; then b; fi`
     (newline_list)))
 
 ==================
-a backquote closer ends a case clause
-==================
-
-echo `case x in a) :;; esac`
-
-------------------
-
-(program
-  leading: (linebreak
-    (newline_list))
-  commands: (complete_commands
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  name: (cmd_name
-                    (word
-                      (literal)))
-                  suffix: (cmd_suffix
-                    word: (word
-                      (backquote_substitution
-                        body: (backquote_substitution_body
-                          (complete_commands
-                            command: (complete_command
-                              body: (list
-                                and_or: (and_or
-                                  pipeline: (pipeline
-                                    sequence: (pipe_sequence
-                                      command: (command
-                                        body: (compound_command
-                                          (case_clause
-                                            (case_keyword)
-                                            word: (word
-                                              (literal))
-                                            in: (in
-                                              (in_keyword))
-                                            items: (case_list
-                                              item: (case_item
-                                                patterns: (pattern_list
-                                                  word: (word
-                                                    (literal)))
-                                                body: (compound_list
-                                                  body: (term
-                                                    and_or: (and_or
-                                                      pipeline: (pipeline
-                                                        sequence: (pipe_sequence
-                                                          command: (command
-                                                            body: (simple_command
-                                                              name: (cmd_name
-                                                                (word
-                                                                  (literal))))))))))
-                                                terminator: (dsemi)))
-                                            (esac_keyword))))))))))))))))))))))
-  trailing: (linebreak
-    (newline_list)))
-
-==================
-a backquote closer ends a brace group and a function body
+A backquote closer ends a brace group and a function body
 ==================
 
 echo `{ :; }`
 echo `f() { :; }`
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -1026,110 +967,7 @@ echo `f() { :; }`
     (newline_list)))
 
 ==================
-a closing backquote ends an unterminated here-document without a virtual newline
-==================
-
-x=`cat <<EOF
-body
-EOF`
-echo "`cat <<'E'
-q
-E`" after
-
-------------------
-
-(program
-  (linebreak
-    (newline_list))
-  (complete_commands
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (simple_command
-                  (cmd_prefix
-                    (assignment_word
-                      (variable_name)
-                      (assignment_value
-                        (backquote_substitution
-                          (backquote_substitution_body
-                            (complete_commands
-                              (complete_command
-                                (list
-                                  (and_or
-                                    (pipeline
-                                      (pipe_sequence
-                                        (command
-                                          (simple_command
-                                            (cmd_name
-                                              (word
-                                                (literal)))
-                                            (cmd_suffix
-                                              (io_redirect
-                                                (io_here
-                                                  (dless)
-                                                  (here_end
-                                                    (word
-                                                      (here_end_text))))))))))))))
-                            (linebreak
-                              (newline_list
-                                (here_document_sequence
-                                  (here_document_line_end)
-                                  (here_document
-                                    (here_document_body
-                                      (here_document_text)
-                                      (here_document_text))))))))))))))))))
-    (newline_list)
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (simple_command
-                  (cmd_name
-                    (word
-                      (literal)))
-                  (cmd_suffix
-                    (word
-                      (double_quoted
-                        (backquote_substitution
-                          (backquote_substitution_body
-                            (complete_commands
-                              (complete_command
-                                (list
-                                  (and_or
-                                    (pipeline
-                                      (pipe_sequence
-                                        (command
-                                          (simple_command
-                                            (cmd_name
-                                              (word
-                                                (literal)))
-                                            (cmd_suffix
-                                              (io_redirect
-                                                (io_here
-                                                  (dless)
-                                                  (here_end
-                                                    (word
-                                                      (here_end_text))))))))))))))
-                            (linebreak
-                              (newline_list
-                                (here_document_sequence
-                                  (here_document_line_end)
-                                  (here_document
-                                    (quoted_here_document_body
-                                      (quoted_here_document_text)
-                                      (quoted_here_document_text))))))))))
-                    (word
-                      (literal)))))))))))
-  (linebreak
-    (newline_list)))
-
-==================
-a comment inside backquotes ends at the closing backtick
+A comment inside backquotes ends at the closing backtick
 ==================
 
 x=`echo a # comment`
@@ -1137,7 +975,7 @@ echo `printf %s b # c` after
 echo `echo \`echo a # x\` y`
 echo `echo a # \` x`
 
-------------------
+---
 
 (program
   (linebreak
@@ -1290,7 +1128,7 @@ echo `echo a # \` x`
     (newline_list)))
 
 ==================
-backquote continuations join comment source before inner tokenization
+Backquote continuations join comment source before inner tokenization
 ==================
 
 `a #\
@@ -1304,7 +1142,7 @@ body
 E
 ` after
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -1426,103 +1264,12 @@ E
     (newline_list)))
 
 ==================
-keywords end immediately before a nested backquote closer
-==================
-
-: `: \`if :; then :; fi\``
-
-------------------
-
-(program
-  (linebreak
-    (newline_list))
-  (complete_commands
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (simple_command
-                  (cmd_name
-                    (word
-                      (literal)))
-                  (cmd_suffix
-                    (word
-                      (backquote_substitution
-                        (backquote_substitution_body
-                          (complete_commands
-                            (complete_command
-                              (list
-                                (and_or
-                                  (pipeline
-                                    (pipe_sequence
-                                      (command
-                                        (simple_command
-                                          (cmd_name
-                                            (word
-                                              (literal)))
-                                          (cmd_suffix
-                                            (word
-                                              (backquote_substitution
-                                                (backquote_substitution_body
-                                                  (complete_commands
-                                                    (complete_command
-                                                      (list
-                                                        (and_or
-                                                          (pipeline
-                                                            (pipe_sequence
-                                                              (command
-                                                                (compound_command
-                                                                  (if_clause
-                                                                    (if_keyword)
-                                                                    (compound_list
-                                                                      (term
-                                                                        (and_or
-                                                                          (pipeline
-                                                                            (pipe_sequence
-                                                                              (command
-                                                                                (simple_command
-                                                                                  (cmd_name
-                                                                                    (word
-                                                                                      (literal)))))))))
-                                                                      (separator
-                                                                        (separator_op)))
-                                                                    (then_keyword)
-                                                                    (compound_list
-                                                                      (term
-                                                                        (and_or
-                                                                          (pipeline
-                                                                            (pipe_sequence
-                                                                              (command
-                                                                                (simple_command
-                                                                                  (cmd_name
-                                                                                    (word
-                                                                                      (literal)))))))))
-                                                                      (separator
-                                                                        (separator_op)))
-                                                                    (fi_keyword))))))))))))))))))))))))))))))))))
-  (linebreak
-    (newline_list)))
-
-==================
-a bare backtick cannot close an escaped nested substitution
-:error
-==================
-
-echo `\`a`b`
-
-------------------
-
-
-
-==================
-enclosing backquote escapes leave bare dollars as source text
+Enclosing backquote escapes leave bare dollars as source text
 ==================
 
 : `: \$ "\$ "`
 
-------------------
+---
 
 (program
   (linebreak
@@ -1563,100 +1310,12 @@ enclosing backquote escapes leave bare dollars as source text
     (newline_list)))
 
 ==================
-a final backquote esac preserves the enclosing arithmetic reading
-==================
-
-: $((1+$(case x in x) : `case y in esac`;; z) esac)))
-
-------------------
-
-(program
-  leading: (linebreak
-    (newline_list))
-  commands: (complete_commands
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  name: (cmd_name
-                    (word
-                      (literal)))
-                  suffix: (cmd_suffix
-                    word: (word
-                      (arithmetic_expansion
-                        expression: (arithmetic_binary_expression
-                          left: (arithmetic_number)
-                          operator: (arithmetic_operator)
-                          right: (command_substitution
-                            body: (command_substitution_body
-                              (complete_commands
-                                command: (complete_command
-                                  body: (list
-                                    and_or: (and_or
-                                      pipeline: (pipeline
-                                        sequence: (pipe_sequence
-                                          command: (command
-                                            body: (compound_command
-                                              (case_clause
-                                                (case_keyword)
-                                                word: (word
-                                                  (literal))
-                                                in: (in
-                                                  (in_keyword))
-                                                items: (case_list_ns
-                                                  terminated: (case_list
-                                                    item: (case_item
-                                                      patterns: (pattern_list
-                                                        word: (word
-                                                          (literal)))
-                                                      body: (compound_list
-                                                        body: (term
-                                                          and_or: (and_or
-                                                            pipeline: (pipeline
-                                                              sequence: (pipe_sequence
-                                                                command: (command
-                                                                  body: (simple_command
-                                                                    name: (cmd_name
-                                                                      (word
-                                                                        (literal)))
-                                                                    suffix: (cmd_suffix
-                                                                      word: (word
-                                                                        (backquote_substitution
-                                                                          body: (backquote_substitution_body
-                                                                            (complete_commands
-                                                                              command: (complete_command
-                                                                                body: (list
-                                                                                  and_or: (and_or
-                                                                                    pipeline: (pipeline
-                                                                                      sequence: (pipe_sequence
-                                                                                        command: (command
-                                                                                          body: (compound_command
-                                                                                            (case_clause
-                                                                                              (case_keyword)
-                                                                                              word: (word
-                                                                                                (literal))
-                                                                                              in: (in
-                                                                                                (in_keyword))
-                                                                                              (esac_keyword)))))))))))))))))))))
-                                                      terminator: (dsemi)))
-                                                  item: (case_item_ns
-                                                    patterns: (pattern_list
-                                                      word: (word
-                                                        (literal)))))
-                                                (esac_keyword))))))))))))))))))))))))
-  trailing: (linebreak
-    (newline_list)))
-
-==================
-a decoded backslash before the closing backquote stays word source
+A decoded backslash before the closing backquote stays word source
 ==================
 
 : `printf \\`
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -1694,12 +1353,12 @@ a decoded backslash before the closing backquote stays word source
     (newline_list)))
 
 ==================
-an unclosed bracket precedes a backquote ending in a decoded backslash
+An unclosed bracket precedes a backquote ending in a decoded backslash
 ==================
 
 : [`printf \\`
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -1738,12 +1397,12 @@ an unclosed bracket precedes a backquote ending in a decoded backslash
     (newline_list)))
 
 ==================
-quoted text
+Quoted text
 :cst
 ==================
 : `: "\\q"`
 
-------------------
+---
 
 0:0  - 1:0    program
 0:0  - 0:11     commands: complete_commands
@@ -1785,12 +1444,12 @@ quoted text
 0:11 - 1:0          "\n"
 
 ==================
-quoted escape
+Quoted escape
 :cst
 ==================
 : `: "\\""`
 
-------------------
+---
 
 0:0  - 1:0    program
 0:0  - 0:11     commands: complete_commands
@@ -1832,12 +1491,12 @@ quoted escape
 0:11 - 1:0          "\n"
 
 ==================
-quoted operand
+Quoted operand
 :cst
 ==================
 : `: "${p:-\\}}"`
 
-------------------
+---
 
 0:0  - 1:0    program
 0:0  - 0:17     commands: complete_commands
@@ -1886,7 +1545,7 @@ quoted operand
 0:17 - 1:0          "\n"
 
 ==================
-backquote opener boundaries
+Backquote opener boundaries
 :cst
 ==================
 { `printf brace`; }
@@ -1895,7 +1554,7 @@ case `printf selector` in
   selector) : ;;
 esac
 
-------------------
+---
 
 0:0  - 5:0    program
 0:0  - 4:4      commands: complete_commands
@@ -2037,10 +1696,349 @@ esac
 4:4  - 5:0          "\n"
 
 ==================
-unterminated backquote substitution
+Unterminated backquote substitution
 :error
 ==================
 echo `inside
 after
 
-------------------
+---
+
+==================
+An odd content run keeps the dollar sign literal
+==================
+
+echo `echo \\\$x`
+
+---
+
+(program
+  (linebreak
+    (newline_list))
+  (complete_commands
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (simple_command
+                  (cmd_name
+                    (word
+                      (literal)))
+                  (cmd_suffix
+                    (word
+                      (backquote_substitution
+                        (backquote_substitution_body
+                          (complete_commands
+                            (complete_command
+                              (list
+                                (and_or
+                                  (pipeline
+                                    (pipe_sequence
+                                      (command
+                                        (simple_command
+                                          (cmd_name
+                                            (word
+                                              (literal)))
+                                          (cmd_suffix
+                                            (word
+                                              (escaped_character)
+                                              (literal)))))))))))))))))))))))
+  (linebreak
+    (newline_list)))
+
+==================
+An even content run keeps the dollar sign literal
+==================
+
+echo `echo \\$x`
+
+---
+
+(program
+  (linebreak
+    (newline_list))
+  (complete_commands
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (simple_command
+                  (cmd_name
+                    (word
+                      (literal)))
+                  (cmd_suffix
+                    (word
+                      (backquote_substitution
+                        (backquote_substitution_body
+                          (complete_commands
+                            (complete_command
+                              (list
+                                (and_or
+                                  (pipeline
+                                    (pipe_sequence
+                                      (command
+                                        (simple_command
+                                          (cmd_name
+                                            (word
+                                              (literal)))
+                                          (cmd_suffix
+                                            (word
+                                              (escaped_character)
+                                              (literal)))))))))))))))))))))))
+  (linebreak
+    (newline_list)))
+
+==================
+A backquote closer ends a case clause
+==================
+
+echo `case x in a) :;; esac`
+
+---
+
+(program
+  leading: (linebreak
+    (newline_list))
+  commands: (complete_commands
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  name: (cmd_name
+                    (word
+                      (literal)))
+                  suffix: (cmd_suffix
+                    word: (word
+                      (backquote_substitution
+                        body: (backquote_substitution_body
+                          (complete_commands
+                            command: (complete_command
+                              body: (list
+                                and_or: (and_or
+                                  pipeline: (pipeline
+                                    sequence: (pipe_sequence
+                                      command: (command
+                                        body: (compound_command
+                                          (case_clause
+                                            (case_keyword)
+                                            word: (word
+                                              (literal))
+                                            in: (in
+                                              (in_keyword))
+                                            items: (case_list
+                                              item: (case_item
+                                                patterns: (pattern_list
+                                                  word: (word
+                                                    (literal)))
+                                                body: (compound_list
+                                                  body: (term
+                                                    and_or: (and_or
+                                                      pipeline: (pipeline
+                                                        sequence: (pipe_sequence
+                                                          command: (command
+                                                            body: (simple_command
+                                                              name: (cmd_name
+                                                                (word
+                                                                  (literal))))))))))
+                                                terminator: (dsemi)))
+                                            (esac_keyword))))))))))))))))))))))
+  trailing: (linebreak
+    (newline_list)))
+
+==================
+A final backquote esac preserves the enclosing arithmetic reading
+==================
+
+: $((1+$(case x in x) : `case y in esac`;; z) esac)))
+
+---
+
+(program
+  leading: (linebreak
+    (newline_list))
+  commands: (complete_commands
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  name: (cmd_name
+                    (word
+                      (literal)))
+                  suffix: (cmd_suffix
+                    word: (word
+                      (arithmetic_expansion
+                        expression: (arithmetic_binary_expression
+                          left: (arithmetic_number)
+                          operator: (arithmetic_operator)
+                          right: (command_substitution
+                            body: (command_substitution_body
+                              (complete_commands
+                                command: (complete_command
+                                  body: (list
+                                    and_or: (and_or
+                                      pipeline: (pipeline
+                                        sequence: (pipe_sequence
+                                          command: (command
+                                            body: (compound_command
+                                              (case_clause
+                                                (case_keyword)
+                                                word: (word
+                                                  (literal))
+                                                in: (in
+                                                  (in_keyword))
+                                                items: (case_list_ns
+                                                  terminated: (case_list
+                                                    item: (case_item
+                                                      patterns: (pattern_list
+                                                        word: (word
+                                                          (literal)))
+                                                      body: (compound_list
+                                                        body: (term
+                                                          and_or: (and_or
+                                                            pipeline: (pipeline
+                                                              sequence: (pipe_sequence
+                                                                command: (command
+                                                                  body: (simple_command
+                                                                    name: (cmd_name
+                                                                      (word
+                                                                        (literal)))
+                                                                    suffix: (cmd_suffix
+                                                                      word: (word
+                                                                        (backquote_substitution
+                                                                          body: (backquote_substitution_body
+                                                                            (complete_commands
+                                                                              command: (complete_command
+                                                                                body: (list
+                                                                                  and_or: (and_or
+                                                                                    pipeline: (pipeline
+                                                                                      sequence: (pipe_sequence
+                                                                                        command: (command
+                                                                                          body: (compound_command
+                                                                                            (case_clause
+                                                                                              (case_keyword)
+                                                                                              word: (word
+                                                                                                (literal))
+                                                                                              in: (in
+                                                                                                (in_keyword))
+                                                                                              (esac_keyword)))))))))))))))))))))
+                                                      terminator: (dsemi)))
+                                                  item: (case_item_ns
+                                                    patterns: (pattern_list
+                                                      word: (word
+                                                        (literal)))))
+                                                (esac_keyword))))))))))))))))))))))))
+  trailing: (linebreak
+    (newline_list)))
+
+==================
+A closing backquote ends an unterminated here-document without a virtual newline
+==================
+
+x=`cat <<EOF
+body
+EOF`
+echo "`cat <<'E'
+q
+E`" after
+
+---
+
+(program
+  (linebreak
+    (newline_list))
+  (complete_commands
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (simple_command
+                  (cmd_prefix
+                    (assignment_word
+                      (variable_name)
+                      (assignment_value
+                        (backquote_substitution
+                          (backquote_substitution_body
+                            (complete_commands
+                              (complete_command
+                                (list
+                                  (and_or
+                                    (pipeline
+                                      (pipe_sequence
+                                        (command
+                                          (simple_command
+                                            (cmd_name
+                                              (word
+                                                (literal)))
+                                            (cmd_suffix
+                                              (io_redirect
+                                                (io_here
+                                                  (dless)
+                                                  (here_end
+                                                    (word
+                                                      (here_end_text))))))))))))))
+                            (linebreak
+                              (newline_list
+                                (here_document_sequence
+                                  (here_document_line_end)
+                                  (here_document
+                                    (here_document_body
+                                      (here_document_text)
+                                      (here_document_text))))))))))))))))))
+    (newline_list)
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (simple_command
+                  (cmd_name
+                    (word
+                      (literal)))
+                  (cmd_suffix
+                    (word
+                      (double_quoted
+                        (backquote_substitution
+                          (backquote_substitution_body
+                            (complete_commands
+                              (complete_command
+                                (list
+                                  (and_or
+                                    (pipeline
+                                      (pipe_sequence
+                                        (command
+                                          (simple_command
+                                            (cmd_name
+                                              (word
+                                                (literal)))
+                                            (cmd_suffix
+                                              (io_redirect
+                                                (io_here
+                                                  (dless)
+                                                  (here_end
+                                                    (word
+                                                      (here_end_text))))))))))))))
+                            (linebreak
+                              (newline_list
+                                (here_document_sequence
+                                  (here_document_line_end)
+                                  (here_document
+                                    (quoted_here_document_body
+                                      (quoted_here_document_text)
+                                      (quoted_here_document_text))))))))))
+                    (word
+                      (literal)))))))))))
+  (linebreak
+    (newline_list)))

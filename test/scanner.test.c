@@ -4492,8 +4492,6 @@ static void test_recovery_comment_boundary_opens_the_comment_context(void) {
     {{' ', '#', 'c', '\n'}, 4, COMMENT_START, COMMENT_BOUNDARY},
   };
   for (size_t index = 0; index < ARRAY_LENGTH(cases); index += 1) {
-    // A boundary dropped by recovery leaves its context behind; a later
-    // boundary is scanned in a normal state and must not stack another.
     bool stale = cases[index].opener == COMMENT_START;
     bool valid[TOKEN_COUNT];
     for (size_t token = 0; token < TOKEN_COUNT; token += 1) {

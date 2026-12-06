@@ -210,7 +210,6 @@ static bool is_backquote_context(enum TokenType opener) {
   return opener == BACKQUOTE_START || opener == DOUBLE_QUOTED_BACKQUOTE_START;
 }
 
-/* The end of these contexts also ends every construct left open inside. */
 static bool is_enclosing_context(enum TokenType opener) {
   return is_here_document_context(opener) || is_backquote_context(opener);
 }
@@ -3928,7 +3927,6 @@ static enum ArithmeticValidation skip_embedded_here_document_bodies(
       retained += 1;
       continue;
     }
-    // The enclosing walk consumes its closing backquote and checks for EOF.
     while (
       kind != HERE_DOCUMENT_LINE_END_OF_INPUT &&
       kind != HERE_DOCUMENT_LINE_INVALID
@@ -4292,7 +4290,6 @@ static enum ArithmeticValidation resume_embedded_construct(
     embedded_step(&walk, frame, in_command, active_case, character);
   }
 
-  // The `$((` step that requests a substitution changes only its own frame.
   if (!lookahead->failed && lookahead->requested != SIZE_MAX) {
     lookahead_seek(lookahead, resume);
     skip->frames[skip->frame_count - 1] = previous_frame;

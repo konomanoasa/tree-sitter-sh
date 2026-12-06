@@ -1,10 +1,10 @@
 ==================
-every ordinary redirection operator has a structured target
+Every ordinary redirection operator has a structured target
 ==================
 
 command < input >output >|forced >>append <&0 >&1 <>state
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -65,12 +65,12 @@ command < input >output >|forced >>append <&0 >&1 <>state
     (newline_list)))
 
 ==================
-decimal file descriptors must immediately precede the operator
+Decimal file descriptors must immediately precede the operator
 ==================
 
 command 0<input 1>output 2>>errors 3<&0 4>&1 5<>state 123>|forced
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -138,115 +138,12 @@ command 0<input 1>output 2>>errors 3<&0 4>&1 5<>state 123>|forced
     (newline_list)))
 
 ==================
-adjacent redirections remain distinct
-==================
-
-command<input>output 2>&1 3<&0
-
-------------------
-
-(program
-  leading: (linebreak
-    (newline_list))
-  commands: (complete_commands
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  name: (cmd_name
-                    (word
-                      (literal)))
-                  suffix: (cmd_suffix
-                    redirect: (io_redirect
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (literal)))))
-                    redirect: (io_redirect
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (literal)))))
-                    redirect: (io_redirect
-                      number: (io_number)
-                      body: (io_file
-                        operator: (greatand)
-                        filename: (filename
-                          word: (word
-                            (literal)))))
-                    redirect: (io_redirect
-                      number: (io_number)
-                      body: (io_file
-                        operator: (lessand)
-                        filename: (filename
-                          word: (word
-                            (literal))))))))))))))
-  trailing: (linebreak
-    (newline_list)))
-
-==================
-redirection-only simple commands have no command name
-==================
-
-<input 2>output
-A=one >assigned
-
-------------------
-
-(program
-  leading: (linebreak
-    (newline_list))
-  commands: (complete_commands
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  prefix: (cmd_prefix
-                    redirect: (io_redirect
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (literal)))))
-                    redirect: (io_redirect
-                      number: (io_number)
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (literal)))))))))))))
-    separator: (newline_list)
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  prefix: (cmd_prefix
-                    assignment: (assignment_word
-                      name: (variable_name)
-                      value: (assignment_value
-                        (literal)))
-                    redirect: (io_redirect
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (literal))))))))))))))
-  trailing: (linebreak
-    (newline_list)))
-
-==================
-assignments and redirections can precede a command in source order
+Assignments and redirections can precede a command in source order
 ==================
 
 A=one >first B=two <second command before>third middle 2>>errors after<last
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -309,12 +206,12 @@ A=one >first B=two <second command before>third middle 2>>errors after<last
     (newline_list)))
 
 ==================
-redirection targets retain source-word structure
+Redirection targets retain source-word structure
 ==================
 
 command >pre"quoted"${name} 2>$(printf file) <'input file' >-x >A=value >$name
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -387,12 +284,553 @@ command >pre"quoted"${name} 2>$(printf file) <'input file' >-x >A=value >$name
     (newline_list)))
 
 ==================
-subshells retain trailing output redirections
+Redirected closed commands preserve their real reserved closers
+==================
+
+if (:) >out then :; fi
+{ (:) >out }
+
+---
+
+(program
+  (linebreak
+    (newline_list))
+  (complete_commands
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (compound_command
+                  (if_clause
+                    (if_keyword)
+                    (compound_list
+                      (term
+                        (and_or
+                          (pipeline
+                            (pipe_sequence
+                              (command
+                                (compound_command
+                                  (subshell
+                                    (compound_list
+                                      (term
+                                        (and_or
+                                          (pipeline
+                                            (pipe_sequence
+                                              (command
+                                                (simple_command
+                                                  (cmd_name
+                                                    (word
+                                                      (literal))))))))))))
+                                (redirect_list
+                                  (io_redirect
+                                    (io_file
+                                      (filename
+                                        (word
+                                          (literal))))))))))))
+                    (then_keyword)
+                    (compound_list
+                      (term
+                        (and_or
+                          (pipeline
+                            (pipe_sequence
+                              (command
+                                (simple_command
+                                  (cmd_name
+                                    (word
+                                      (literal)))))))))
+                      (separator
+                        (separator_op)))
+                    (fi_keyword)))))))))
+    (newline_list)
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (compound_command
+                  (brace_group
+                    (compound_list
+                      (term
+                        (and_or
+                          (pipeline
+                            (pipe_sequence
+                              (command
+                                (compound_command
+                                  (subshell
+                                    (compound_list
+                                      (term
+                                        (and_or
+                                          (pipeline
+                                            (pipe_sequence
+                                              (command
+                                                (simple_command
+                                                  (cmd_name
+                                                    (word
+                                                      (literal))))))))))))
+                                (redirect_list
+                                  (io_redirect
+                                    (io_file
+                                      (filename
+                                        (word
+                                          (literal)))))))))))))))))))))
+  (linebreak
+    (newline_list)))
+
+==================
+Brace-shaped words remain ordinary words before redirects
+==================
+
+cat {fd}>output
+{input}<source
+
+---
+
+(program
+  leading: (linebreak
+    (newline_list))
+  commands: (complete_commands
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  name: (cmd_name
+                    (word
+                      (literal)))
+                  suffix: (cmd_suffix
+                    word: (word
+                      (literal))
+                    redirect: (io_redirect
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (literal)))))))))))))
+    separator: (newline_list)
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  name: (cmd_name
+                    (word
+                      (literal)))
+                  suffix: (cmd_suffix
+                    redirect: (io_redirect
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (literal))))))))))))))
+  trailing: (linebreak
+    (newline_list)))
+
+==================
+A brace-shaped word can precede a here-document
+==================
+
+cat {input}<<EOF
+body
+EOF
+
+---
+
+(program
+  leading: (linebreak
+    (newline_list))
+  commands: (complete_commands
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  name: (cmd_name
+                    (word
+                      (literal)))
+                  suffix: (cmd_suffix
+                    word: (word
+                      (literal))
+                    redirect: (io_redirect
+                      body: (io_here
+                        operator: (dless)
+                        end: (here_end
+                          word: (word
+                            (here_end_text))))))))))))))
+  trailing: (linebreak
+    (newline_list
+      (here_document_sequence
+        line_end: (here_document_line_end)
+        document: (here_document
+          body: (here_document_body
+            (here_document_text))
+          end: (here_document_end
+            (here_document_end_text)))))))
+
+==================
+Separated quoted and escaped digits remain ordinary words
+==================
+
+echo 2 >out \2>escaped "3">quoted 4\>literal x2>next
+
+---
+
+(program
+  leading: (linebreak
+    (newline_list))
+  commands: (complete_commands
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  name: (cmd_name
+                    (word
+                      (literal)))
+                  suffix: (cmd_suffix
+                    word: (word
+                      (literal))
+                    redirect: (io_redirect
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (literal)))))
+                    word: (word
+                      (escaped_character))
+                    redirect: (io_redirect
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (literal)))))
+                    word: (word
+                      (double_quoted
+                        (double_quote_text)))
+                    redirect: (io_redirect
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (literal)))))
+                    word: (word
+                      (literal)
+                      (escaped_character)
+                      (literal))
+                    word: (word
+                      (literal))
+                    redirect: (io_redirect
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (literal))))))))))))))
+  trailing: (linebreak
+    (newline_list)))
+
+==================
+Quoted escaped and noninitial hashes remain target text
+==================
+
+command >file#suffix >\#escaped >'#quoted'
+
+---
+
+(program
+  leading: (linebreak
+    (newline_list))
+  commands: (complete_commands
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  name: (cmd_name
+                    (word
+                      (literal)))
+                  suffix: (cmd_suffix
+                    redirect: (io_redirect
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (literal)))))
+                    redirect: (io_redirect
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (escaped_character)
+                            (literal)))))
+                    redirect: (io_redirect
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (single_quoted
+                              (single_quote_content)))))))))))))))
+  trailing: (linebreak
+    (newline_list)))
+
+==================
+Digits inside preceding words are not file descriptors
+==================
+
+A=2>out
+echo2>file
+echo x2>next
+A=2 3>errors
+
+---
+
+(program
+  leading: (linebreak
+    (newline_list))
+  commands: (complete_commands
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  prefix: (cmd_prefix
+                    assignment: (assignment_word
+                      name: (variable_name)
+                      value: (assignment_value
+                        (literal)))
+                    redirect: (io_redirect
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (literal)))))))))))))
+    separator: (newline_list)
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  name: (cmd_name
+                    (word
+                      (literal)))
+                  suffix: (cmd_suffix
+                    redirect: (io_redirect
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (literal)))))))))))))
+    separator: (newline_list)
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  name: (cmd_name
+                    (word
+                      (literal)))
+                  suffix: (cmd_suffix
+                    word: (word
+                      (literal))
+                    redirect: (io_redirect
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (literal)))))))))))))
+    separator: (newline_list)
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  prefix: (cmd_prefix
+                    assignment: (assignment_word
+                      name: (variable_name)
+                      value: (assignment_value
+                        (literal)))
+                    redirect: (io_redirect
+                      number: (io_number)
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (literal))))))))))))))
+  trailing: (linebreak
+    (newline_list)))
+
+==================
+A redirect target suffix cannot become a following descriptor
+==================
+
+<""2>x
+<${x}2>y
+
+---
+
+(program
+  leading: (linebreak
+    (newline_list))
+  commands: (complete_commands
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  prefix: (cmd_prefix
+                    redirect: (io_redirect
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (double_quoted)
+                            (literal)))))
+                    redirect: (io_redirect
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (literal)))))))))))))
+    separator: (newline_list)
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  prefix: (cmd_prefix
+                    redirect: (io_redirect
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (parameter_expansion
+                              parameter: (variable_name))
+                            (literal)))))
+                    redirect: (io_redirect
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (literal))))))))))))))
+  trailing: (linebreak
+    (newline_list)))
+
+==================
+Adjacent redirections remain distinct
+==================
+
+command<input>output 2>&1 3<&0
+
+---
+
+(program
+  leading: (linebreak
+    (newline_list))
+  commands: (complete_commands
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  name: (cmd_name
+                    (word
+                      (literal)))
+                  suffix: (cmd_suffix
+                    redirect: (io_redirect
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (literal)))))
+                    redirect: (io_redirect
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (literal)))))
+                    redirect: (io_redirect
+                      number: (io_number)
+                      body: (io_file
+                        operator: (greatand)
+                        filename: (filename
+                          word: (word
+                            (literal)))))
+                    redirect: (io_redirect
+                      number: (io_number)
+                      body: (io_file
+                        operator: (lessand)
+                        filename: (filename
+                          word: (word
+                            (literal))))))))))))))
+  trailing: (linebreak
+    (newline_list)))
+
+==================
+Redirection-only simple commands have no command name
+==================
+
+<input 2>output
+A=one >assigned
+
+---
+
+(program
+  leading: (linebreak
+    (newline_list))
+  commands: (complete_commands
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  prefix: (cmd_prefix
+                    redirect: (io_redirect
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (literal)))))
+                    redirect: (io_redirect
+                      number: (io_number)
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (literal)))))))))))))
+    separator: (newline_list)
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  prefix: (cmd_prefix
+                    assignment: (assignment_word
+                      name: (variable_name)
+                      value: (assignment_value
+                        (literal)))
+                    redirect: (io_redirect
+                      body: (io_file
+                        filename: (filename
+                          word: (word
+                            (literal))))))))))))))
+  trailing: (linebreak
+    (newline_list)))
+
+==================
+Subshells retain trailing output redirections
 ==================
 
 (:)>subshell 2>>subshell_log
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -433,12 +871,12 @@ subshells retain trailing output redirections
     (newline_list)))
 
 ==================
-brace groups retain trailing input and output redirections
+Brace groups retain trailing input and output redirections
 ==================
 
 { :; }<brace_input >brace_output
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -479,12 +917,12 @@ brace groups retain trailing input and output redirections
     (newline_list)))
 
 ==================
-for clauses retain trailing input duplication
+The for clauses retain trailing input duplication
 ==================
 
 for item; do :; done<&0
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -527,12 +965,12 @@ for item; do :; done<&0
     (newline_list)))
 
 ==================
-case clauses retain trailing output duplication
+Case clauses retain trailing output duplication
 ==================
 
 case item in item) :;; esac>&1
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -579,12 +1017,12 @@ case item in item) :;; esac>&1
     (newline_list)))
 
 ==================
-if clauses retain trailing read-write redirections
+The if clauses retain trailing read-write redirections
 ==================
 
 if :; then :; fi<>state
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -636,12 +1074,12 @@ if :; then :; fi<>state
     (newline_list)))
 
 ==================
-while clauses retain trailing clobber redirections
+The while clauses retain trailing clobber redirections
 ==================
 
 while :; do :; done>|while_output
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -694,12 +1132,12 @@ while :; do :; done>|while_output
     (newline_list)))
 
 ==================
-until clauses retain trailing numbered output redirections
+The until clauses retain trailing numbered output redirections
 ==================
 
 until :; do :; done 3>until_output
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -752,14 +1190,14 @@ until :; do :; done 3>until_output
     (newline_list)))
 
 ==================
-redirected compound commands retain pipeline and list boundaries
+Redirected compound commands retain pipeline and list boundaries
 ==================
 
 (:)>subshell_output | next
 { :; }>brace_output && next
 if :; then :; fi>if_output; next
 
-------------------
+---
 
 (program
   (linebreak
@@ -884,12 +1322,12 @@ if :; then :; fi>if_output; next
     (newline_list)))
 
 ==================
-closed compound and function commands retain trailing redirects
+Closed compound and function commands retain trailing redirects
 ==================
 
 printf '%s\n' "$({ :; } >group)" "$(holder() { :; } >function)"
 
-------------------
+---
 
 (program
   (linebreak
@@ -978,451 +1416,13 @@ printf '%s\n' "$({ :; } >group)" "$(holder() { :; } >function)"
     (newline_list)))
 
 ==================
-redirected closed commands preserve their real reserved closers
-==================
-
-if (:) >out then :; fi
-{ (:) >out }
-
-------------------
-
-(program
-  (linebreak
-    (newline_list))
-  (complete_commands
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (compound_command
-                  (if_clause
-                    (if_keyword)
-                    (compound_list
-                      (term
-                        (and_or
-                          (pipeline
-                            (pipe_sequence
-                              (command
-                                (compound_command
-                                  (subshell
-                                    (compound_list
-                                      (term
-                                        (and_or
-                                          (pipeline
-                                            (pipe_sequence
-                                              (command
-                                                (simple_command
-                                                  (cmd_name
-                                                    (word
-                                                      (literal))))))))))))
-                                (redirect_list
-                                  (io_redirect
-                                    (io_file
-                                      (filename
-                                        (word
-                                          (literal))))))))))))
-                    (then_keyword)
-                    (compound_list
-                      (term
-                        (and_or
-                          (pipeline
-                            (pipe_sequence
-                              (command
-                                (simple_command
-                                  (cmd_name
-                                    (word
-                                      (literal)))))))))
-                      (separator
-                        (separator_op)))
-                    (fi_keyword)))))))))
-    (newline_list)
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (compound_command
-                  (brace_group
-                    (compound_list
-                      (term
-                        (and_or
-                          (pipeline
-                            (pipe_sequence
-                              (command
-                                (compound_command
-                                  (subshell
-                                    (compound_list
-                                      (term
-                                        (and_or
-                                          (pipeline
-                                            (pipe_sequence
-                                              (command
-                                                (simple_command
-                                                  (cmd_name
-                                                    (word
-                                                      (literal))))))))))))
-                                (redirect_list
-                                  (io_redirect
-                                    (io_file
-                                      (filename
-                                        (word
-                                          (literal)))))))))))))))))))))
-  (linebreak
-    (newline_list)))
-
-==================
-brace-shaped words remain ordinary words before redirects
-==================
-
-cat {fd}>output
-{input}<source
-
-------------------
-
-(program
-  leading: (linebreak
-    (newline_list))
-  commands: (complete_commands
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  name: (cmd_name
-                    (word
-                      (literal)))
-                  suffix: (cmd_suffix
-                    word: (word
-                      (literal))
-                    redirect: (io_redirect
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (literal)))))))))))))
-    separator: (newline_list)
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  name: (cmd_name
-                    (word
-                      (literal)))
-                  suffix: (cmd_suffix
-                    redirect: (io_redirect
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (literal))))))))))))))
-  trailing: (linebreak
-    (newline_list)))
-
-==================
-a brace-shaped word can precede a here-document
-==================
-
-cat {input}<<EOF
-body
-EOF
-
-------------------
-
-(program
-  leading: (linebreak
-    (newline_list))
-  commands: (complete_commands
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  name: (cmd_name
-                    (word
-                      (literal)))
-                  suffix: (cmd_suffix
-                    word: (word
-                      (literal))
-                    redirect: (io_redirect
-                      body: (io_here
-                        operator: (dless)
-                        end: (here_end
-                          word: (word
-                            (here_end_text))))))))))))))
-  trailing: (linebreak
-    (newline_list
-      (here_document_sequence
-        line_end: (here_document_line_end)
-        document: (here_document
-          body: (here_document_body
-            (here_document_text))
-          end: (here_document_end
-            (here_document_end_text)))))))
-
-==================
-separated quoted and escaped digits remain ordinary words
-==================
-
-echo 2 >out \2>escaped "3">quoted 4\>literal x2>next
-
-------------------
-
-(program
-  leading: (linebreak
-    (newline_list))
-  commands: (complete_commands
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  name: (cmd_name
-                    (word
-                      (literal)))
-                  suffix: (cmd_suffix
-                    word: (word
-                      (literal))
-                    redirect: (io_redirect
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (literal)))))
-                    word: (word
-                      (escaped_character))
-                    redirect: (io_redirect
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (literal)))))
-                    word: (word
-                      (double_quoted
-                        (double_quote_text)))
-                    redirect: (io_redirect
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (literal)))))
-                    word: (word
-                      (literal)
-                      (escaped_character)
-                      (literal))
-                    word: (word
-                      (literal))
-                    redirect: (io_redirect
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (literal))))))))))))))
-  trailing: (linebreak
-    (newline_list)))
-
-==================
-quoted escaped and noninitial hashes remain target text
-==================
-
-command >file#suffix >\#escaped >'#quoted'
-
-------------------
-
-(program
-  leading: (linebreak
-    (newline_list))
-  commands: (complete_commands
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  name: (cmd_name
-                    (word
-                      (literal)))
-                  suffix: (cmd_suffix
-                    redirect: (io_redirect
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (literal)))))
-                    redirect: (io_redirect
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (escaped_character)
-                            (literal)))))
-                    redirect: (io_redirect
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (single_quoted
-                              (single_quote_content)))))))))))))))
-  trailing: (linebreak
-    (newline_list)))
-
-==================
-digits inside preceding words are not file descriptors
-==================
-
-A=2>out
-echo2>file
-echo x2>next
-A=2 3>errors
-
-------------------
-
-(program
-  leading: (linebreak
-    (newline_list))
-  commands: (complete_commands
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  prefix: (cmd_prefix
-                    assignment: (assignment_word
-                      name: (variable_name)
-                      value: (assignment_value
-                        (literal)))
-                    redirect: (io_redirect
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (literal)))))))))))))
-    separator: (newline_list)
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  name: (cmd_name
-                    (word
-                      (literal)))
-                  suffix: (cmd_suffix
-                    redirect: (io_redirect
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (literal)))))))))))))
-    separator: (newline_list)
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  name: (cmd_name
-                    (word
-                      (literal)))
-                  suffix: (cmd_suffix
-                    word: (word
-                      (literal))
-                    redirect: (io_redirect
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (literal)))))))))))))
-    separator: (newline_list)
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  prefix: (cmd_prefix
-                    assignment: (assignment_word
-                      name: (variable_name)
-                      value: (assignment_value
-                        (literal)))
-                    redirect: (io_redirect
-                      number: (io_number)
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (literal))))))))))))))
-  trailing: (linebreak
-    (newline_list)))
-
-==================
-a redirect target suffix cannot become a following descriptor
-==================
-
-<""2>x
-<${x}2>y
-
-------------------
-
-(program
-  leading: (linebreak
-    (newline_list))
-  commands: (complete_commands
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  prefix: (cmd_prefix
-                    redirect: (io_redirect
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (double_quoted)
-                            (literal)))))
-                    redirect: (io_redirect
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (literal)))))))))))))
-    separator: (newline_list)
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  prefix: (cmd_prefix
-                    redirect: (io_redirect
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (parameter_expansion
-                              parameter: (variable_name))
-                            (literal)))))
-                    redirect: (io_redirect
-                      body: (io_file
-                        filename: (filename
-                          word: (word
-                            (literal))))))))))))))
-  trailing: (linebreak
-    (newline_list)))
-
-==================
-redirections preserve command boundaries
+Redirections preserve command boundaries
 ==================
 
 >out; <in
 command>file && 2>errors other
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -1489,87 +1489,73 @@ command>file && 2>errors other
     (newline_list)))
 
 ==================
-a descriptor before a second redirection leaves the first target missing
+A descriptor before a second redirection leaves the first target missing
 :error
 ==================
 
 echo 1>2>3
 
-------------------
-
-
+---
 
 ==================
-a descriptor before an output redirection cannot satisfy an input target
+A descriptor before an output redirection cannot satisfy an input target
 :error
 ==================
 
 echo <2>x
 
-------------------
-
-
+---
 
 ==================
-malformed missing redirection target
+Malformed missing redirection target
 :error
 ==================
 before alpha
 broken >;
 after omega
 
-------------------
-
-
+---
 
 ==================
-malformed empty subshell with redirection
+Malformed empty subshell with redirection
 :error
 ==================
 before alpha
 () >x
 after omega
 
-------------------
-
-
+---
 
 ==================
-malformed missing target in closed subshell
+Malformed missing target in closed subshell
 :error
 ==================
 before alpha
 ( : > )
 after omega
 
-------------------
-
-
+---
 
 ==================
-missing word redirection target before eof
+Missing word redirection target before eof
 :error
 ==================
 2>
 
-------------------
-
-
+---
 
 ==================
-io location extension brace group
+I/O location extension brace group
 :error
 ==================
 { :; } {fd}>out
 
-------------------
-
-
+---
 
 ==================
-io location extension function body
+I/O location extension function body
 :error
 ==================
 f() { :; } {fd}>out
 
-------------------
+---

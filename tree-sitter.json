@@ -7,7 +7,6 @@
       "scope": "source.sh",
       "path": ".",
       "file-types": ["sh"],
-      "injection-regex": "^(sh|shell)$",
       "highlights": "queries/highlights.scm",
       "external-files": [
         "src/arithmetic.h",

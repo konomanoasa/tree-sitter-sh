@@ -30,7 +30,7 @@ import {
 
 const directory = path.resolve(import.meta.dirname, "corpus");
 const header = "==================\n";
-const separator = "\n------------------\n";
+const separator = "\n---\n";
 
 function corpusCases() {
   return fs
@@ -51,7 +51,7 @@ function corpusCases() {
           ),
           name,
         );
-        const end = parts[index + 1].indexOf(separator);
+        const end = parts[index + 1].lastIndexOf(separator);
         assert.notEqual(end, -1, name);
         cases.push({
           name: `${file}: ${name}`,

@@ -1,10 +1,10 @@
 ==================
-a brace-group function can extend and call special built-in names
+A brace-group function can extend and call special built-in names
 ==================
 
 readonly_() { export; }
 
-------------------
+---
 
 (program
   (linebreak
@@ -37,12 +37,12 @@ readonly_() { export; }
     (newline_list)))
 
 ==================
-a subshell function can extend and call special built-in names
+A subshell function can extend and call special built-in names
 ==================
 
 exported() (readonly)
 
-------------------
+---
 
 (program
   (linebreak
@@ -73,12 +73,156 @@ exported() (readonly)
     (newline_list)))
 
 ==================
-a for clause can be a function body
+Reserved words cannot be function names
+:error
+==================
+
+then() { :; }
+
+---
+
+==================
+Special built-in break cannot be a function name
+:error
+==================
+
+break() { :; }
+
+---
+
+==================
+Special built-in continue cannot be a function name
+:error
+==================
+
+continue() { :; }
+
+---
+
+==================
+Special built-in eval cannot be a function name
+:error
+==================
+
+eval() { :; }
+
+---
+
+==================
+Special built-in exec cannot be a function name
+:error
+==================
+
+exec() { :; }
+
+---
+
+==================
+Special built-in exit cannot be a function name
+:error
+==================
+
+exit() { :; }
+
+---
+
+==================
+Special built-in export cannot be a function name
+:error
+==================
+
+export() { :; }
+
+---
+
+==================
+Special built-in readonly cannot be a function name
+:error
+==================
+
+readonly() { :; }
+
+---
+
+==================
+Special built-in return cannot be a function name
+:error
+==================
+
+return() { :; }
+
+---
+
+==================
+Special built-in set cannot be a function name
+:error
+==================
+
+set() { :; }
+
+---
+
+==================
+Special built-in shift cannot be a function name
+:error
+==================
+
+shift() { :; }
+
+---
+
+==================
+Special built-in times cannot be a function name
+:error
+==================
+
+times() { :; }
+
+---
+
+==================
+Special built-in trap cannot be a function name
+:error
+==================
+
+trap() { :; }
+
+---
+
+==================
+Special built-in unset cannot be a function name
+:error
+==================
+
+unset() { :; }
+
+---
+
+==================
+Function names cannot contain hyphens
+:error
+==================
+
+bad-name() { :; }
+
+---
+
+==================
+Function names cannot start with digits
+:error
+==================
+
+9bad() { :; }
+
+---
+
+==================
+A for clause can be a function body
 ==================
 
 for_body() for item; do :; done
 
-------------------
+---
 
 (program
   (linebreak
@@ -117,12 +261,12 @@ for_body() for item; do :; done
     (newline_list)))
 
 ==================
-a case clause can be a function body
+A case clause can be a function body
 ==================
 
 case_body() case item in item) :;; esac
 
-------------------
+---
 
 (program
   (linebreak
@@ -165,12 +309,12 @@ case_body() case item in item) :;; esac
     (newline_list)))
 
 ==================
-an if clause can be a function body
+An if clause can be a function body
 ==================
 
 if_body() if :; then :; fi
 
-------------------
+---
 
 (program
   (linebreak
@@ -218,12 +362,12 @@ if_body() if :; then :; fi
     (newline_list)))
 
 ==================
-a while clause can be a function body
+A while clause can be a function body
 ==================
 
 while_body() while :; do :; done
 
-------------------
+---
 
 (program
   (linebreak
@@ -272,12 +416,12 @@ while_body() while :; do :; done
     (newline_list)))
 
 ==================
-an until clause can be a function body
+An until clause can be a function body
 ==================
 
 until_body() until :; do :; done
 
-------------------
+---
 
 (program
   (linebreak
@@ -326,113 +470,73 @@ until_body() until :; do :; done
     (newline_list)))
 
 ==================
-function bodies retain multiline conditionals around assignment-only commands
+A function body follows the pending here-document bodies
 ==================
 
-if_worker() {
-  before
-  if :; then
-    :
-  fi
-  value=1
-  after
-}
+cat <<E; f()
+body
+E
+{ :; }
 
-------------------
+---
 
 (program
-  (linebreak
+  leading: (linebreak
     (newline_list))
-  (complete_commands
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (function_definition
-                  (fname)
-                  (function_body
-                    (compound_command
+  commands: (complete_commands
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  name: (cmd_name
+                    (word
+                      (literal)))
+                  suffix: (cmd_suffix
+                    redirect: (io_redirect
+                      body: (io_here
+                        operator: (dless)
+                        end: (here_end
+                          word: (word
+                            (here_end_text)))))))))))
+        separator: (separator_op)
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (function_definition
+                  name: (fname)
+                  linebreak: (linebreak
+                    (newline_list
+                      (here_document_sequence
+                        line_end: (here_document_line_end)
+                        document: (here_document
+                          body: (here_document_body
+                            (here_document_text))
+                          end: (here_document_end
+                            (here_document_end_text))))))
+                  body: (function_body
+                    body: (compound_command
                       (brace_group
-                        (compound_list
-                          (linebreak
-                            (newline_list))
-                          (term
-                            (and_or
-                              (pipeline
-                                (pipe_sequence
-                                  (command
-                                    (simple_command
-                                      (cmd_name
-                                        (word
-                                          (literal))))))))
-                            (separator
-                              (newline_list))
-                            (and_or
-                              (pipeline
-                                (pipe_sequence
-                                  (command
-                                    (compound_command
-                                      (if_clause
-                                        (if_keyword)
-                                        (compound_list
-                                          (term
-                                            (and_or
-                                              (pipeline
-                                                (pipe_sequence
-                                                  (command
-                                                    (simple_command
-                                                      (cmd_name
-                                                        (word
-                                                          (literal)))))))))
-                                          (separator
-                                            (separator_op)))
-                                        (then_keyword)
-                                        (compound_list
-                                          (linebreak
-                                            (newline_list))
-                                          (term
-                                            (and_or
-                                              (pipeline
-                                                (pipe_sequence
-                                                  (command
-                                                    (simple_command
-                                                      (cmd_name
-                                                        (word
-                                                          (literal)))))))))
-                                          (separator
-                                            (newline_list)))
-                                        (fi_keyword)))))))
-                            (separator
-                              (newline_list))
-                            (and_or
-                              (pipeline
-                                (pipe_sequence
-                                  (command
-                                    (simple_command
-                                      (cmd_prefix
-                                        (assignment_word
-                                          (variable_name)
-                                          (assignment_value
-                                            (literal)))))))))
-                            (separator
-                              (newline_list))
-                            (and_or
-                              (pipeline
-                                (pipe_sequence
-                                  (command
-                                    (simple_command
-                                      (cmd_name
+                        body: (compound_list
+                          body: (term
+                            and_or: (and_or
+                              pipeline: (pipeline
+                                sequence: (pipe_sequence
+                                  command: (command
+                                    body: (simple_command
+                                      name: (cmd_name
                                         (word
                                           (literal)))))))))
-                          (separator
-                            (newline_list))))))))))))))
-  (linebreak
+                          terminator: (separator
+                            operator: (separator_op))))))))))))))
+  trailing: (linebreak
     (newline_list)))
 
 ==================
-function bodies retain one term across multiline conditionals and loops
+Function bodies retain one term across multiline conditionals and loops
 ==================
 
 for_worker() {
@@ -446,7 +550,7 @@ for_worker() {
   b=
 }
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -570,66 +674,118 @@ for_worker() {
     (newline_list)))
 
 ==================
-a function definition and its following call remain separate commands
+Function bodies retain multiline conditionals around assignment-only commands
 ==================
 
-greet() {
-  :
+if_worker() {
+  before
+  if :; then
+    :
+  fi
+  value=1
+  after
 }
-greet
 
-------------------
+---
 
 (program
-  leading: (linebreak
+  (linebreak
     (newline_list))
-  commands: (complete_commands
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (function_definition
-                  name: (fname)
-                  body: (function_body
-                    body: (compound_command
+  (complete_commands
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (function_definition
+                  (fname)
+                  (function_body
+                    (compound_command
                       (brace_group
-                        body: (compound_list
-                          leading: (linebreak
+                        (compound_list
+                          (linebreak
                             (newline_list))
-                          body: (term
-                            and_or: (and_or
-                              pipeline: (pipeline
-                                sequence: (pipe_sequence
-                                  command: (command
-                                    body: (simple_command
-                                      name: (cmd_name
+                          (term
+                            (and_or
+                              (pipeline
+                                (pipe_sequence
+                                  (command
+                                    (simple_command
+                                      (cmd_name
+                                        (word
+                                          (literal))))))))
+                            (separator
+                              (newline_list))
+                            (and_or
+                              (pipeline
+                                (pipe_sequence
+                                  (command
+                                    (compound_command
+                                      (if_clause
+                                        (if_keyword)
+                                        (compound_list
+                                          (term
+                                            (and_or
+                                              (pipeline
+                                                (pipe_sequence
+                                                  (command
+                                                    (simple_command
+                                                      (cmd_name
+                                                        (word
+                                                          (literal)))))))))
+                                          (separator
+                                            (separator_op)))
+                                        (then_keyword)
+                                        (compound_list
+                                          (linebreak
+                                            (newline_list))
+                                          (term
+                                            (and_or
+                                              (pipeline
+                                                (pipe_sequence
+                                                  (command
+                                                    (simple_command
+                                                      (cmd_name
+                                                        (word
+                                                          (literal)))))))))
+                                          (separator
+                                            (newline_list)))
+                                        (fi_keyword)))))))
+                            (separator
+                              (newline_list))
+                            (and_or
+                              (pipeline
+                                (pipe_sequence
+                                  (command
+                                    (simple_command
+                                      (cmd_prefix
+                                        (assignment_word
+                                          (variable_name)
+                                          (assignment_value
+                                            (literal)))))))))
+                            (separator
+                              (newline_list))
+                            (and_or
+                              (pipeline
+                                (pipe_sequence
+                                  (command
+                                    (simple_command
+                                      (cmd_name
                                         (word
                                           (literal)))))))))
-                          terminator: (separator
-                            newlines: (newline_list)))))))))))))
-    separator: (newline_list)
-    command: (complete_command
-      body: (list
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
-                body: (simple_command
-                  name: (cmd_name
-                    (word
-                      (literal)))))))))))
-  trailing: (linebreak
+                          (separator
+                            (newline_list))))))))))))))
+  (linebreak
     (newline_list)))
 
 ==================
-a redirected function retains list boundaries
+A redirected function retains list boundaries
 ==================
 
 holder() { :; }>function_output & holder
 
-------------------
+---
 
 (program
   (linebreak
@@ -677,15 +833,15 @@ holder() { :; }>function_output & holder
     (newline_list)))
 
 ==================
-a function body follows the pending here-document bodies
+A function definition and its following call remain separate commands
 ==================
 
-cat <<E; f()
-body
-E
-{ :; }
+greet() {
+  :
+}
+greet
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -697,37 +853,14 @@ E
           pipeline: (pipeline
             sequence: (pipe_sequence
               command: (command
-                body: (simple_command
-                  name: (cmd_name
-                    (word
-                      (literal)))
-                  suffix: (cmd_suffix
-                    redirect: (io_redirect
-                      body: (io_here
-                        operator: (dless)
-                        end: (here_end
-                          word: (word
-                            (here_end_text)))))))))))
-        separator: (separator_op)
-        and_or: (and_or
-          pipeline: (pipeline
-            sequence: (pipe_sequence
-              command: (command
                 body: (function_definition
                   name: (fname)
-                  linebreak: (linebreak
-                    (newline_list
-                      (here_document_sequence
-                        line_end: (here_document_line_end)
-                        document: (here_document
-                          body: (here_document_body
-                            (here_document_text))
-                          end: (here_document_end
-                            (here_document_end_text))))))
                   body: (function_body
                     body: (compound_command
                       (brace_group
                         body: (compound_list
+                          leading: (linebreak
+                            (newline_list))
                           body: (term
                             and_or: (and_or
                               pipeline: (pipeline
@@ -738,180 +871,17 @@ E
                                         (word
                                           (literal)))))))))
                           terminator: (separator
-                            operator: (separator_op))))))))))))))
+                            newlines: (newline_list)))))))))))))
+    separator: (newline_list)
+    command: (complete_command
+      body: (list
+        and_or: (and_or
+          pipeline: (pipeline
+            sequence: (pipe_sequence
+              command: (command
+                body: (simple_command
+                  name: (cmd_name
+                    (word
+                      (literal)))))))))))
   trailing: (linebreak
     (newline_list)))
-
-==================
-reserved words cannot be function names
-:error
-==================
-
-then() { :; }
-
-------------------
-
-
-
-==================
-special built-in break cannot be a function name
-:error
-==================
-
-break() { :; }
-
-------------------
-
-
-
-==================
-special built-in continue cannot be a function name
-:error
-==================
-
-continue() { :; }
-
-------------------
-
-
-
-==================
-special built-in eval cannot be a function name
-:error
-==================
-
-eval() { :; }
-
-------------------
-
-
-
-==================
-special built-in exec cannot be a function name
-:error
-==================
-
-exec() { :; }
-
-------------------
-
-
-
-==================
-special built-in exit cannot be a function name
-:error
-==================
-
-exit() { :; }
-
-------------------
-
-
-
-==================
-special built-in export cannot be a function name
-:error
-==================
-
-export() { :; }
-
-------------------
-
-
-
-==================
-special built-in readonly cannot be a function name
-:error
-==================
-
-readonly() { :; }
-
-------------------
-
-
-
-==================
-special built-in return cannot be a function name
-:error
-==================
-
-return() { :; }
-
-------------------
-
-
-
-==================
-special built-in set cannot be a function name
-:error
-==================
-
-set() { :; }
-
-------------------
-
-
-
-==================
-special built-in shift cannot be a function name
-:error
-==================
-
-shift() { :; }
-
-------------------
-
-
-
-==================
-special built-in times cannot be a function name
-:error
-==================
-
-times() { :; }
-
-------------------
-
-
-
-==================
-special built-in trap cannot be a function name
-:error
-==================
-
-trap() { :; }
-
-------------------
-
-
-
-==================
-special built-in unset cannot be a function name
-:error
-==================
-
-unset() { :; }
-
-------------------
-
-
-
-==================
-function names cannot contain hyphens
-:error
-==================
-
-bad-name() { :; }
-
-------------------
-
-
-
-==================
-function names cannot start with digits
-:error
-==================
-
-9bad() { :; }
-
-------------------

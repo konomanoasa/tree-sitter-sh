@@ -1,11 +1,11 @@
 ==================
-pattern source remains structured across words and path components
+Pattern source remains structured across words and path components
 ==================
 
 printf src/*.c file?.txt '[*]' \? "[abc]"
 printf src/*/file?.[ch]
 
-------------------
+---
 
 (program
   (linebreak
@@ -64,12 +64,12 @@ printf src/*/file?.[ch]
     (newline_list)))
 
 ==================
-assignments and redirections reuse word pattern source
+Assignments and redirections reuse word pattern source
 ==================
 
 FILES=src/*.c printf value >out?.txt
 
-------------------
+---
 
 (program
   leading: (linebreak
@@ -106,44 +106,11 @@ FILES=src/*.c printf value >out?.txt
     (newline_list)))
 
 ==================
-filename slash boundaries are static while class names remain source
-==================
-
-printf a[b/c]d [[:not_a_posix_name:]]
-
-------------------
-
-(program
-  (linebreak
-    (newline_list))
-  (complete_commands
-    (complete_command
-      (list
-        (and_or
-          (pipeline
-            (pipe_sequence
-              (command
-                (simple_command
-                  (cmd_name
-                    (word
-                      (literal)))
-                  (cmd_suffix
-                    (word
-                      (literal))
-                    (word
-                      (pattern_bracket_source
-                        (pattern_bracket_members_source
-                          (pattern_character_class_source
-                            (pattern_character_class_content_source))))))))))))))
-  (linebreak
-    (newline_list)))
-
-==================
-filename slashes invalidate crossing brackets and preserve later wildcards
+Filename slashes invalidate crossing brackets and preserve later wildcards
 ==================
 : [a*/b[xy] [a*"/"b[xy] [a*\/b[xy] [a*$'\x2f'b[xy] [a*/b?] [a*]/b[xy]
 
-------------------
+---
 
 (program
   (complete_commands
@@ -215,11 +182,11 @@ filename slashes invalidate crossing brackets and preserve later wildcards
     (newline_list)))
 
 ==================
-an incomplete bracket preserves wildcards and quoted closers
+An incomplete bracket preserves wildcards and quoted closers
 ==================
 : [a* [a\]* [a"]"* [a]*[ [a"*" a*[/b*
 
-------------------
+---
 
 (program
   (complete_commands
@@ -261,5 +228,38 @@ an incomplete bracket preserves wildcards and quoted closers
                       (pattern_star_source)
                       (literal)
                       (pattern_star_source)))))))))))
+  (linebreak
+    (newline_list)))
+
+==================
+Filename slash boundaries are static while class names remain source
+==================
+
+printf a[b/c]d [[:not_a_posix_name:]]
+
+---
+
+(program
+  (linebreak
+    (newline_list))
+  (complete_commands
+    (complete_command
+      (list
+        (and_or
+          (pipeline
+            (pipe_sequence
+              (command
+                (simple_command
+                  (cmd_name
+                    (word
+                      (literal)))
+                  (cmd_suffix
+                    (word
+                      (literal))
+                    (word
+                      (pattern_bracket_source
+                        (pattern_bracket_members_source
+                          (pattern_character_class_source
+                            (pattern_character_class_content_source))))))))))))))
   (linebreak
     (newline_list)))
