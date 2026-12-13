@@ -178,8 +178,8 @@ const structuredSourceParts = ($) => [
   $.arithmetic_expansion,
   $.backquote_substitution,
 ];
-const patternSpecialValue = ($, character) =>
-  repeat1(field("value", choice(character, ...structuredSourceParts($))));
+const patternSpecialElement = ($, character) =>
+  repeat1(field("element", choice(character, ...structuredSourceParts($))));
 const bracketFallback = ($, first, literal, bracket, end) =>
   seq(
     alias(first, $.literal),
@@ -473,20 +473,20 @@ const patternSpecialClassSource = ($, marker, characterSource) =>
     PATTERN_PRECEDENCE.specialElement,
     seq(
       patternSpecialStart($, marker),
-      patternSpecialValue($, characterSource),
+      patternSpecialElement($, characterSource),
       patternSpecialEnd($, marker),
     ),
   );
 
 const patternCharacterClassBody = ($, content) =>
   choice(
-    field("content", content),
+    field("name", content),
     seq(
-      optional(field("content", content)),
+      optional(field("name", content)),
       repeat1(
         seq(
-          field("content", choice(...structuredSourceParts($))),
-          optional(field("content", content)),
+          field("name", choice(...structuredSourceParts($))),
+          optional(field("name", content)),
         ),
       ),
     ),
@@ -696,10 +696,10 @@ const patternBracketExpression = ($, list, opener) =>
     prec.right(
       2,
       seq(
-        physical($, opener, "["),
+        physical($, opener, "[", "opening"),
         optional($._pattern_bracket_prefix),
         field("members", list),
-        physical($, $._punct_right_bracket, "]"),
+        physical($, $._punct_right_bracket, "]", "closing"),
       ),
     ),
   );
@@ -1192,7 +1192,7 @@ export default grammar({
           ),
           seq(
             $._case_pattern_start,
-            field("word", $.word),
+            field("alternative", $.word),
             $._case_pattern_end,
           ),
           repeat(
@@ -1203,7 +1203,7 @@ export default grammar({
               optional($._horizontal_layout),
               seq(
                 $._case_pattern_start,
-                field("word", $.word),
+                field("alternative", $.word),
                 $._case_pattern_end,
               ),
             ),
@@ -1968,7 +1968,7 @@ export default grammar({
     _arithmetic_source_expansion_start: ($) =>
       arithmeticExpansionStart($, $._arithmetic_source_left_parenthesis),
 
-    literal_prefix: ($) => lexical($, $._literal_prefix_begin),
+    base_prefix: ($) => lexical($, $._base_prefix_begin),
     number_digits: ($) => lexical($, $._number_digits_begin),
     arithmetic_expansion: ($) =>
       arithmeticExpansion(
@@ -2125,7 +2125,7 @@ export default grammar({
     arithmetic_number: ($) =>
       choice(
         lexical($, $._arithmetic_number_begin),
-        seq(field("prefix", $.literal_prefix), $.number_digits),
+        seq(field("prefix", $.base_prefix), $.number_digits),
       ),
     arithmetic_variable: ($) => lexical($, $._arithmetic_variable_begin),
     arithmetic_source_fragment: ($) =>

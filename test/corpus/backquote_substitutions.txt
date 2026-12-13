@@ -1673,7 +1673,7 @@ esac
 3:2  - 4:0                        items: case_list
 3:2  - 4:0                          item: case_item
 3:2  - 3:10                           patterns: pattern_list
-3:2  - 3:10                             word: word
+3:2  - 3:10                             alternative: word
 3:2  - 3:10                               literal `selector`
 3:10 - 3:11                           ")"
 3:11 - 3:13                           body: compound_list
@@ -1835,7 +1835,7 @@ echo `case x in a) :;; esac`
                                             items: (case_list
                                               item: (case_item
                                                 patterns: (pattern_list
-                                                  word: (word
+                                                  alternative: (word
                                                     (literal)))
                                                 body: (compound_list
                                                   body: (term
@@ -1900,7 +1900,7 @@ A final backquote esac preserves the enclosing arithmetic reading
                                                   terminated: (case_list
                                                     item: (case_item
                                                       patterns: (pattern_list
-                                                        word: (word
+                                                        alternative: (word
                                                           (literal)))
                                                       body: (compound_list
                                                         body: (term
@@ -1934,7 +1934,7 @@ A final backquote esac preserves the enclosing arithmetic reading
                                                       terminator: (dsemi)))
                                                   item: (case_item_ns
                                                     patterns: (pattern_list
-                                                      word: (word
+                                                      alternative: (word
                                                         (literal)))))
                                                 (esac_keyword))))))))))))))))))))))))
   trailing: (linebreak

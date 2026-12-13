@@ -7329,7 +7329,7 @@ static bool lexical_arithmetic_word(TSLexer *lexer, const bool *valid) {
     }
     lexer->advance(lexer, false);
     if (state == DYNAMIC_LEX_HEX_PREFIX) {
-      prefix = LITERAL_PREFIX_BEGIN;
+      prefix = BASE_PREFIX_BEGIN;
       lexer->mark_end(lexer);
     }
   } while (is_name_character(lexer->lookahead));

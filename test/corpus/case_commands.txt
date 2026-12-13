@@ -26,7 +26,7 @@ case value in option) :;; esac
                     items: (case_list
                       item: (case_item
                         patterns: (pattern_list
-                          word: (word
+                          alternative: (word
                             (literal)))
                         body: (compound_list
                           body: (term
@@ -80,9 +80,9 @@ esac
                       terminated: (case_list
                         item: (case_item
                           patterns: (pattern_list
-                            word: (word
+                            alternative: (word
                               (literal))
-                            word: (word
+                            alternative: (word
                               (double_quoted
                                 (double_quote_text))))
                           body: (compound_list
@@ -110,14 +110,14 @@ esac
                             (newline_list)))
                         item: (case_item
                           patterns: (pattern_list
-                            word: (word
+                            alternative: (word
                               (literal)))
                           terminator: (semi_and)
                           (linebreak
                             (newline_list))))
                       item: (case_item_ns
                         patterns: (pattern_list
-                          word: (word
+                          alternative: (word
                             (pattern_star_source)))
                         body: (compound_list
                           body: (term
@@ -253,7 +253,7 @@ esac
                     items: (case_list
                       item: (case_item
                         patterns: (pattern_list
-                          word: (word
+                          alternative: (word
                             (literal)))
                         body: (compound_list
                           body: (term
@@ -272,7 +272,7 @@ esac
                           (newline_list)))
                       item: (case_item
                         patterns: (pattern_list
-                          word: (word
+                          alternative: (word
                             (literal)))
                         body: (compound_list
                           body: (term
@@ -329,7 +329,7 @@ esac
                       terminated: (case_list
                         item: (case_item
                           patterns: (pattern_list
-                            word: (word
+                            alternative: (word
                               (literal)))
                           body: (compound_list
                             body: (term
@@ -351,7 +351,7 @@ esac
                             (newline_list)))
                         item: (case_item
                           patterns: (pattern_list
-                            word: (word
+                            alternative: (word
                               (literal)))
                           body: (compound_list
                             body: (term
@@ -376,7 +376,7 @@ esac
                             (newline_list)))
                         item: (case_item
                           patterns: (pattern_list
-                            word: (word
+                            alternative: (word
                               (literal)))
                           body: (compound_list
                             body: (term
@@ -401,7 +401,7 @@ esac
                             (newline_list))))
                       item: (case_item_ns
                         patterns: (pattern_list
-                          word: (word
+                          alternative: (word
                             (literal)))
                         body: (compound_list
                           body: (term
@@ -479,7 +479,7 @@ summarize() {
                                         items: (case_list
                                           item: (case_item
                                             patterns: (pattern_list
-                                              word: (word
+                                              alternative: (word
                                                 (literal)))
                                             body: (compound_list
                                               leading: (linebreak
@@ -500,7 +500,7 @@ summarize() {
                                               (newline_list)))
                                           item: (case_item
                                             patterns: (pattern_list
-                                              word: (word
+                                              alternative: (word
                                                 (literal)))
                                             body: (compound_list
                                               leading: (linebreak
@@ -607,7 +607,7 @@ case x in (x) esac% ;; esac
 0:10 - 0:23                         item: case_item
 0:10 - 0:12                           patterns: pattern_list
 0:10 - 0:11                             "("
-0:11 - 0:12                             word: word
+0:11 - 0:12                             alternative: word
 0:11 - 0:12                               literal `x`
 0:12 - 0:13                           ")"
 0:13 - 0:19                           body: compound_list
@@ -653,7 +653,7 @@ case x in (x) esac\x ;; esac
 0:10 - 0:24                         item: case_item
 0:10 - 0:12                           patterns: pattern_list
 0:10 - 0:11                             "("
-0:11 - 0:12                             word: word
+0:11 - 0:12                             alternative: word
 0:11 - 0:12                               literal `x`
 0:12 - 0:13                           ")"
 0:13 - 0:20                           body: compound_list
@@ -700,7 +700,7 @@ case x in (x) esac$var ;; esac
 0:10 - 0:26                         item: case_item
 0:10 - 0:12                           patterns: pattern_list
 0:10 - 0:11                             "("
-0:11 - 0:12                             word: word
+0:11 - 0:12                             alternative: word
 0:11 - 0:12                               literal `x`
 0:12 - 0:13                           ")"
 0:13 - 0:22                           body: compound_list
@@ -749,7 +749,7 @@ case x in (esac) esac=x;; x|esac) : esac;; esac
 0:10 - 0:26                         item: case_item
 0:10 - 0:15                           patterns: pattern_list
 0:10 - 0:11                             "("
-0:11 - 0:15                             word: word
+0:11 - 0:15                             alternative: word
 0:11 - 0:15                               literal `esac`
 0:15 - 0:16                           ")"
 0:16 - 0:23                           body: compound_list
@@ -768,10 +768,10 @@ case x in (esac) esac=x;; x|esac) : esac;; esac
 0:23 - 0:25                           terminator: dsemi `;;`
 0:26 - 0:43                         item: case_item
 0:26 - 0:32                           patterns: pattern_list
-0:26 - 0:27                             word: word
+0:26 - 0:27                             alternative: word
 0:26 - 0:27                               literal `x`
 0:27 - 0:28                             "|"
-0:28 - 0:32                             word: word
+0:28 - 0:32                             alternative: word
 0:28 - 0:32                               literal `esac`
 0:32 - 0:33                           ")"
 0:33 - 0:40                           body: compound_list
@@ -819,7 +819,7 @@ case x in x) esac
 0:10 - 0:13                       items: case_list_ns
 0:10 - 0:13                         item: case_item_ns
 0:10 - 0:11                           patterns: pattern_list
-0:10 - 0:11                             word: word
+0:10 - 0:11                             alternative: word
 0:10 - 0:11                               literal `x`
 0:11 - 0:12                           ")"
 0:13 - 0:17                       esac_keyword `esac`
@@ -859,7 +859,7 @@ esac
 1:2  - 3:0                        items: case_list
 1:2  - 2:2                          item: case_item
 1:2  - 1:5                            patterns: pattern_list
-1:2  - 1:5                              word: word
+1:2  - 1:5                              alternative: word
 1:2  - 1:5                                literal `tab`
 1:5  - 1:6                            ")"
 1:6  - 1:20                           body: compound_list
@@ -886,7 +886,7 @@ esac
 1:23 - 2:0                                "\n"
 2:2  - 3:0                          item: case_item
 2:2  - 2:7                            patterns: pattern_list
-2:2  - 2:7                              word: word
+2:2  - 2:7                              alternative: word
 2:2  - 2:7                                literal `tight`
 2:7  - 2:8                            ")"
 2:8  - 2:20                           body: compound_list
@@ -1162,14 +1162,14 @@ The final case item keeps its terminator after a preceding branch
                                     items: (case_list
                                       item: (case_item
                                         patterns: (pattern_list
-                                          word: (word
+                                          alternative: (word
                                             (literal)))
                                         terminator: (dsemi)
                                         (linebreak
                                           (newline_list)))
                                       item: (case_item
                                         patterns: (pattern_list
-                                          word: (word
+                                          alternative: (word
                                             (literal)))
                                         body: (compound_list
                                           body: (term
@@ -1218,7 +1218,7 @@ case x in dsemi) : ;; semi) : ;& and) : && next ;; or) : || next ;; esac
                     items: (case_list
                       item: (case_item
                         patterns: (pattern_list
-                          word: (word
+                          alternative: (word
                             (literal)))
                         body: (compound_list
                           body: (term
@@ -1233,7 +1233,7 @@ case x in dsemi) : ;; semi) : ;& and) : && next ;; or) : || next ;; esac
                         terminator: (dsemi))
                       item: (case_item
                         patterns: (pattern_list
-                          word: (word
+                          alternative: (word
                             (literal)))
                         body: (compound_list
                           body: (term
@@ -1248,7 +1248,7 @@ case x in dsemi) : ;; semi) : ;& and) : && next ;; or) : || next ;; esac
                         terminator: (semi_and))
                       item: (case_item
                         patterns: (pattern_list
-                          word: (word
+                          alternative: (word
                             (literal)))
                         body: (compound_list
                           body: (term
@@ -1271,7 +1271,7 @@ case x in dsemi) : ;; semi) : ;& and) : && next ;; or) : || next ;; esac
                         terminator: (dsemi))
                       item: (case_item
                         patterns: (pattern_list
-                          word: (word
+                          alternative: (word
                             (literal)))
                         body: (compound_list
                           body: (term

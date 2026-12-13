@@ -32,7 +32,3 @@ npm test
 ## License
 
 [MIT](LICENSE)
-
-## Used By
-
-[shellsmith](https://github.com/konomanoasa/shellsmith)

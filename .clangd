@@ -25,11 +25,18 @@ CompileFlags:
 ---
 If:
   PathMatch:
-    - src/(input|arithmetic)\.h
-    - src/scanner\.c
+    - src/(arithmetic|input)\.h
 CompileFlags:
   Add:
     - -Wno-unused-function
+
+---
+If:
+  PathMatch:
+    - src/scanner\.c
+CompileFlags:
+  Add:
+    - -ferror-limit=0
 
 ---
 If:

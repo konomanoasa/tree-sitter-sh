@@ -862,7 +862,7 @@ test("sh: character-class source colons close only before a right bracket", () =
         classRange,
         "member: pattern_character_class_source",
         contentRange,
-        `content: pattern_character_class_content_source \`${content}\``,
+        `name: pattern_character_class_content_source \`${content}\``,
       );
       assertCstDirectChildRange(
         output,

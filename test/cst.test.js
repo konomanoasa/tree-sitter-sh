@@ -1116,7 +1116,7 @@ for (const { name, source, expected, continuations } of [
       command: (complete_command body: (list and_or: (and_or pipeline: (pipeline
       sequence: (pipe_sequence command: (command body: (compound_command
       (case_clause (case_keyword) word: (word (literal)) in: (in (in_keyword))
-      items: (case_list item: (case_item patterns: (pattern_list word: (word
+      items: (case_list item: (case_item patterns: (pattern_list alternative: (word
       (literal))) body: (compound_list body: (term and_or: (and_or pipeline:
       (pipeline sequence: (pipe_sequence command: (command body: (simple_command
       name: (cmd_name (word (literal)))))))))) terminator: (dsemi)))
@@ -1156,7 +1156,7 @@ for (const { name, source, expected, continuations } of [
       sequence: (pipe_sequence command: (command body: (compound_command
       (case_clause (case_keyword) word: (word (literal)) in: (in (in_keyword))
       (linebreak (newline_list)) items: (case_list item: (case_item patterns:
-      (pattern_list word: (word (literal)) word: (word (literal))) body:
+      (pattern_list alternative: (word (literal)) alternative: (word (literal))) body:
       (compound_list body: (term and_or: (and_or pipeline: (pipeline sequence:
       (pipe_sequence command: (command body: (simple_command name: (cmd_name (word
       (literal)))))))))) terminator: (dsemi) (linebreak (newline_list))))
@@ -1171,7 +1171,7 @@ for (const { name, source, expected, continuations } of [
       sequence: (pipe_sequence command: (command body: (compound_command
       (case_clause (case_keyword) word: (word (literal)) in: (in (in_keyword))
       (linebreak (newline_list)) items: (case_list item: (case_item patterns:
-      (pattern_list word: (word (literal)) word: (word (literal))) body:
+      (pattern_list alternative: (word (literal)) alternative: (word (literal))) body:
       (compound_list body: (term and_or: (and_or pipeline: (pipeline sequence:
       (pipe_sequence command: (command body: (simple_command name: (cmd_name (word
       (literal)))))))))) terminator: (dsemi) (linebreak (newline_list))))

@@ -515,7 +515,7 @@ printf "$((a = b += 2 ? b << 1 : ~b & 7))" "$((0x10 + 077 + (value * 3)))"
                           expression: (arithmetic_binary_expression
                             left: (arithmetic_binary_expression
                               left: (arithmetic_number
-                                prefix: (literal_prefix)
+                                prefix: (base_prefix)
                                 (number_digits))
                               operator: (arithmetic_operator)
                               right: (arithmetic_number))
@@ -1574,7 +1574,7 @@ echo $(( $(case x in a) echo 1;; esac) + 1 ))
 0:21 - 0:33                                                   items: case_list
 0:21 - 0:33                                                     item: case_item
 0:21 - 0:22                                                       patterns: pattern_list
-0:21 - 0:22                                                         word: word
+0:21 - 0:22                                                         alternative: word
 0:21 - 0:22                                                           literal `a`
 0:22 - 0:23                                                       ")"
 0:23 - 0:30                                                       body: compound_list
@@ -2587,7 +2587,7 @@ Arithmetic nested case
 0:31 - 0:45                                                                           items: case_list
 0:31 - 0:45                                                                             item: case_item
 0:31 - 0:32                                                                               patterns: pattern_list
-0:31 - 0:32                                                                                 word: word
+0:31 - 0:32                                                                                 alternative: word
 0:31 - 0:32                                                                                   literal `x`
 0:32 - 0:33                                                                               ")"
 0:33 - 0:42                                                                               body: compound_list
@@ -3056,11 +3056,11 @@ Arithmetic numbers expose radix prefixes
                         (arithmetic_binary_expression
                           (arithmetic_binary_expression
                             (arithmetic_number
-                              (literal_prefix)
+                              (base_prefix)
                               (number_digits))
                             (arithmetic_operator)
                             (arithmetic_number
-                              (literal_prefix)
+                              (base_prefix)
                               (number_digits)))
                           (arithmetic_operator)
                           (arithmetic_number)))))))))))))
