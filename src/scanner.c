@@ -8599,7 +8599,7 @@ bool tree_sitter_sh_external_scanner_scan(
   TSLexer *lexer,
   const bool *valid_symbols
 ) {
-  if (payload == NULL) {
+  if (payload == NULL || (lexer->lookahead == 0 && !lexer->eof(lexer))) {
     return false;
   }
   bool recovering = true;

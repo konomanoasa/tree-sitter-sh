@@ -93,7 +93,7 @@ static enum SourceResult logical_read(void *payload, int32_t *value) {
     return SOURCE_FAILURE;
   }
   if (input->read_position == native->count) {
-    if (native->lexer->eof(native->lexer)) {
+    if (native->lexer->lookahead == 0) {
       return SOURCE_END;
     }
     int32_t *characters = source_grow(
