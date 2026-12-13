@@ -3455,7 +3455,6 @@ static bool scan_comment_term_boundary(
       lexer->result_symbol = TERM_CONTINUATION;
       return true;
     }
-    // Preserve the term-ending lookahead for incremental reparsing.
     if (continuation != TERM_SOURCE_DEFER && valid_symbols[TERM_BOUNDARY]) {
       lexer->result_symbol = TERM_BOUNDARY;
       return true;
@@ -6799,8 +6798,7 @@ source_context_commit(struct Scanner *scanner, enum TokenType symbol) {
         source_context_push(scanner, symbol);
     case COMMENT_BOUNDARY:
     case TRAILING_COMMENT_BOUNDARY:
-      // Recovery may drop the boundary token but keep its scanner state, so a
-      // boundary inside an open comment context reuses that context.
+      // Recovery can discard a boundary but retain its context.
       return context_opener(scanner) == COMMENT_START ||
         source_context_push(scanner, COMMENT_START);
     case BACKQUOTE_END:
@@ -7578,7 +7576,7 @@ static bool lexical_classify(struct LogicalLexer *input, const bool *valid) {
   if (is_horizontal_blank(lexer->lookahead) && valid[LOGICAL_BLANK_BEGIN]) {
     scan_horizontal_blanks(lexer);
     lexer->mark_end(lexer);
-    // Look ahead so edits invalidate the preceding separator.
+    // Target edits must invalidate this separator.
     scan_separator_target(lexer);
     lexer->result_symbol = LOGICAL_BLANK_BEGIN;
     return true;
@@ -8474,7 +8472,6 @@ static bool track_bracket_fallback(
   return true;
 }
 
-/* Leading removals must not shift pending here-document tokens. */
 static bool here_document_boundary_token_pending(
   const struct Scanner *scanner,
   const bool *valid

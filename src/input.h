@@ -237,8 +237,6 @@ static inline bool logical_fork(
   if (!source_snapshot_at(&parent->cursor, raw_cut - parent->base, &snapshot)) {
     return false;
   }
-  /* A replaced stage may hold a pending backslash at the cut only when the
-     parent consumed it; the replacement then starts fresh after it. */
   for (
     size_t index = inherited_stage_count; index < snapshot.stage_count;
     index += 1

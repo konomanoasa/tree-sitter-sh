@@ -50,25 +50,25 @@ test("sh: incomplete compounds reach EOF and regain their closing keywords", () 
 });
 
 test("sh: declaration quotes and redirects recover to the fresh CST after repair", () => {
-  for (const { source, removed } of [
-    { source: 'readonly x="value" y=~\n', removed: '" y=~' },
-    { source: "command >out export x=1\n", removed: "out" },
-    { source: "export x=$(readonly y=1) z=2\n", removed: ") z=2" },
+  for (const { source, remove } of [
+    { source: 'readonly x="value" y=~\n', remove: '" y=~' },
+    { source: "command >out export x=1\n", remove: "out" },
+    { source: "export x=$(readonly y=1) z=2\n", remove: ") z=2" },
   ]) {
-    const byte = source.indexOf(removed);
-    const broken = source.slice(0, byte) + source.slice(byte + removed.length);
+    const byte = source.indexOf(remove);
+    const broken = source.slice(0, byte) + source.slice(byte + remove.length);
     const initial = writeSource("declaration-repair-initial", source);
-    const deletion = { byte, deleteBytes: removed.length, insert: "" };
+    const deletion = { byte, deleteBytes: remove.length, insert: "" };
     parseRecoveryAfterEdits(
       initial,
       writeSource("declaration-broken", broken),
-      removed,
+      remove,
       deletion,
     );
-    assertIncrementalEqualsFresh(initial, initial, removed, deletion, {
+    assertIncrementalEqualsFresh(initial, initial, remove, deletion, {
       byte,
       deleteBytes: 0,
-      insert: removed,
+      insert: remove,
     });
   }
 });

@@ -10,9 +10,9 @@ import {
   assertSameLogicalProjection,
   continuationManifest,
   hasRecovery,
-  lexicalTexts,
   lineContinuationManifest,
   parseCst,
+  sourceNodes,
 } from "./support/cst.js";
 import {
   applyEdits,
@@ -25,6 +25,15 @@ import {
   runQuery,
   writeSource,
 } from "./support/parser.js";
+
+function lexicalTexts(output, source, type) {
+  const bytes = Buffer.from(source);
+  return sourceNodes(output, bytes)
+    .filter((entry) => entry.type === type)
+    .map(({ start, end }) =>
+      bytes.subarray(start, end).toString().replaceAll("\\\n", ""),
+    );
+}
 
 test("sh: embedded backquote case closers preserve enclosing arithmetic and patterns", () => {
   for (const [name, inner, depth] of [
@@ -2355,52 +2364,52 @@ test("sh: nested arithmetic classification follows edits and recovery", () => {
     {
       name: "structured-to-dynamic-inner-expression",
       initial: ": $(( $((1 + 2)) + $((3)) ))\n",
-      removed: "+",
-      inserted: "$op",
+      remove: "+",
+      insert: "$op",
       expected: "arithmetic_dynamic_expression",
     },
     {
       name: "parameter-word-has-an-independent-arithmetic-context",
       initial: ": $(( $((1)) + $value + $((4)) ))\n",
-      removed: "$value",
-      inserted: `\${value:-$((2 $op 3))}`,
+      remove: "$value",
+      insert: `\${value:-$((2 $op 3))}`,
       expected: "parameter_word",
     },
     {
       name: "command-substitution-fallback-inside-arithmetic",
       initial: ": $(( $((1)) + $((2)) ))\n",
-      removed: "1",
-      inserted: "echo 1",
+      remove: "1",
+      insert: "echo 1",
       expected: "command_substitution",
     },
     {
       name: "repair-an-incomplete-outer-expression",
       initial: ": $(( $((1)) + $((2)) \n",
-      removed: "\n",
-      inserted: "))\n",
+      remove: "\n",
+      insert: "))\n",
       expected: "arithmetic_binary_expression",
     },
     {
       name: "repair-a-broken-inner-expression",
       initial: ": $(( $((1)) + $((#)) )) $((3 $op 4))\n",
-      removed: "#",
-      inserted: "2",
+      remove: "#",
+      insert: "2",
       expected: "arithmetic_dynamic_expression",
     },
     {
       name: "here-document-body-has-an-independent-arithmetic-context",
       initial: ": $(( $((1)) + $value + $((4)) ))\n",
-      removed: "$value",
-      inserted: "$(cat <<E\n$((2 $op 3))\nE\n)",
+      remove: "$value",
+      insert: "$(cat <<E\n$((2 $op 3))\nE\n)",
       expected: "here_document_body",
     },
   ];
   for (const fixture of fixtures) {
-    const offset = fixture.initial.indexOf(fixture.removed);
+    const offset = fixture.initial.indexOf(fixture.remove);
     const edit = {
       byte: offset,
-      deleteBytes: fixture.removed.length,
-      insert: fixture.inserted,
+      deleteBytes: fixture.remove.length,
+      insert: fixture.insert,
     };
     const initial = writeSource(`${fixture.name}-initial`, fixture.initial);
     const final = writeSource(

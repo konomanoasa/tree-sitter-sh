@@ -652,7 +652,7 @@ dynamic_arithmetic_project_graph(const struct DynamicArithmeticGraph *graph) {
   ) {
     goto finish;
   }
-  // Ignoring the return stack gives a regular superset of the full grammar.
+  // Ignoring the return stack can only add matches.
   for (size_t index = 0; index < projection.count; index += 1) {
     size_t vertex = projection.pending[index] / state_count;
     size_t state = projection.pending[index] % state_count;

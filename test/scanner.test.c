@@ -4473,8 +4473,7 @@ static void test_source_context_growth_at_capacity_preserves_state(void) {
   clear_scanner(&scanner);
 }
 
-/* Tree-sitter drops an empty external token during recovery unless the
-   scanner state changes, so the boundary itself opens the comment context. */
+/* Empty recovery tokens require a scanner state change. */
 static void test_recovery_comment_boundary_opens_the_comment_context(void) {
   const struct {
     int32_t source[4];
@@ -4527,8 +4526,6 @@ static void test_recovery_comment_boundary_opens_the_comment_context(void) {
   }
 }
 
-/* Recovery can reach a closing backquote while constructs opened in its body
-   are still open: the boundary ends them together with the backquote. */
 static void test_backquote_end_closes_constructs_left_open_in_its_body(void) {
   for (size_t outer = 0; outer < 2; outer += 1) {
     struct Scanner scanner = {0};

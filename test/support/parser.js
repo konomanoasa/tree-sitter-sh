@@ -7,10 +7,7 @@ import {
   assertCstOutputsEqual,
   assertCstSourceContract,
   assertFreshOutputsEqual,
-  assertSameLogicalProjection,
-  continuationManifest,
   hasRecovery,
-  lineContinuationManifest,
   parseCst,
   rootEndPoint,
   sourcePoint,
@@ -113,21 +110,6 @@ function writeSource(name, contents) {
   );
   fs.writeFileSync(sourcePath, contents);
   return sourcePath;
-}
-
-function incrementalParseArguments(source, edit, ...extra) {
-  return [
-    "parse",
-    "--lib-path",
-    parserLibrary,
-    "--lang-name",
-    grammarName,
-    "--edits",
-    formatEdit(edit),
-    ...extra,
-    "--",
-    source,
-  ];
 }
 
 function runParse(options) {
@@ -259,10 +241,6 @@ function assertValid(
   return runParse({ ...options, description, format: "summary", source });
 }
 
-function parseValidTree(source, description = path.basename(source)) {
-  return runParse({ description, format: "tree", source }).output;
-}
-
 function parseValidCst(source, description = path.basename(source)) {
   return runParse({ description, source }).output;
 }
@@ -353,34 +331,18 @@ function parseRecoveryAfterEdits(initialSource, finalSource, name, ...edits) {
   ).map(({ output }) => output);
 }
 
-function assertLineContinuationManifest(
-  name,
-  physicalSource,
-  logicalSource,
-  expected,
-) {
-  const physicalOutput = parseValidCst(physicalSource, `${name} physical`);
-  const logicalOutput = parseValidCst(logicalSource, `${name} logical`);
-  const actual = lineContinuationManifest(runQuery(physicalSource));
-  assert.deepEqual(continuationManifest(physicalOutput), actual);
-  assert.deepEqual(actual, expected, `${name}: continuation ranges differ`);
-  assertSameLogicalProjection(name, logicalOutput, physicalOutput);
-}
-
 export {
   applyEdits,
   assertIncrementalEqualsFresh,
-  assertLineContinuationManifest,
   assertRepeatedColdParse,
   assertValid,
   compareIncrementalAndFresh,
-  incrementalParseArguments,
+  formatEdit,
   lines,
   parseRecovery,
   parseRecoveryAfterEdits,
   parserLibrary,
   parseValidCst,
-  parseValidTree,
   runParse,
   runParserCommand,
   runQuery,

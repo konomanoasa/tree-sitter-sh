@@ -24,7 +24,6 @@ enum SourceStageKind {
 };
 
 struct SourceOrigin {
-  /* Advance ordinals can be negative after resuming. */
   int64_t start;
   int64_t end;
   int64_t character;
@@ -74,7 +73,6 @@ struct SourceCursor {
   struct SourceStage *initial;
   struct SourceStage *stages;
   size_t stage_count;
-  /* Stages at or after this index start at the cursor origin. */
   size_t fresh;
   int32_t *raw;
   size_t raw_count;

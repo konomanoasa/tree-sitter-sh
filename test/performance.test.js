@@ -3,12 +3,27 @@ import { test } from "node:test";
 import { grammars } from "../scripts/tree-sitter.js";
 import {
   applyEdits,
-  incrementalParseArguments,
+  formatEdit,
   parserLibrary,
   runParserCommand,
   writeSource,
 } from "./support/parser.js";
 import { editingWorkloads, scalingWorkloads } from "./support/workloads.js";
+
+function incrementalParseArguments(source, edit, ...extra) {
+  return [
+    "parse",
+    "--lib-path",
+    parserLibrary,
+    "--lang-name",
+    grammars[0].name,
+    "--edits",
+    formatEdit(edit),
+    ...extra,
+    "--",
+    source,
+  ];
+}
 
 const measurementSamples = 3;
 const warmupSamples = 1;

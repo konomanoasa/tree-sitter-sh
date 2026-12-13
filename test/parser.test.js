@@ -22,7 +22,6 @@ import {
   lines,
   parseRecoveryAfterEdits,
   parseValidCst,
-  parseValidTree,
   runParse,
   runQuery,
   writeSource,
@@ -192,7 +191,7 @@ test("sh: realistic function structure remains queryable", () => {
     "",
   ].join("\n");
   const source = writeSource("function-structure", functionStructure);
-  parseValidTree(source);
+  runParse({ description: "function structure", format: "tree", source });
   const queryOutput = runQuery(source);
   assertContains(queryOutput, "sample_log");
   assertContains(queryOutput, "summarize");
@@ -237,8 +236,8 @@ test("sh: declaration edits reclassify reused suffixes in both directions", () =
     name,
     initial,
     byte,
-    removed,
-    inserted,
+    remove,
+    insert,
     beforeNames,
     afterNames,
   } of [
@@ -246,8 +245,8 @@ test("sh: declaration edits reclassify reused suffixes in both directions", () =
       name: "command-name",
       initial: "export x=sh >out y=~\n",
       byte: 0,
-      removed: "export",
-      inserted: "printf",
+      remove: "export",
+      insert: "printf",
       beforeNames: ["x", "y"],
       afterNames: [],
     },
@@ -255,8 +254,8 @@ test("sh: declaration edits reclassify reused suffixes in both directions", () =
       name: "command-option",
       initial: "command command export x=sh\n",
       byte: 8,
-      removed: "",
-      inserted: "-- ",
+      remove: "",
+      insert: "-- ",
       beforeNames: ["x"],
       afterNames: [],
     },
@@ -264,8 +263,8 @@ test("sh: declaration edits reclassify reused suffixes in both directions", () =
       name: "quoted-utility",
       initial: "command export x=sh\n",
       byte: 8,
-      removed: "export",
-      inserted: '"export"',
+      remove: "export",
+      insert: '"export"',
       beforeNames: ["x"],
       afterNames: ["x"],
     },
@@ -273,8 +272,8 @@ test("sh: declaration edits reclassify reused suffixes in both directions", () =
       name: "assignment-name",
       initial: "readonly x=sh y=~\n",
       byte: 9,
-      removed: "x",
-      inserted: "1x",
+      remove: "x",
+      insert: "1x",
       beforeNames: ["x", "y"],
       afterNames: ["y"],
     },
@@ -282,8 +281,8 @@ test("sh: declaration edits reclassify reused suffixes in both directions", () =
       name: "assignment-equals",
       initial: "readonly x=sh y=~\n",
       byte: 10,
-      removed: "=",
-      inserted: "",
+      remove: "=",
+      insert: "",
       beforeNames: ["x", "y"],
       afterNames: ["y"],
     },
@@ -291,32 +290,25 @@ test("sh: declaration edits reclassify reused suffixes in both directions", () =
       name: "nested-command",
       initial: 'readonly x="$(echo a=b)" y=~\n',
       byte: 14,
-      removed: "echo",
-      inserted: "export",
+      remove: "echo",
+      insert: "export",
       beforeNames: ["x", "y"],
       afterNames: ["x", "a", "y"],
     },
   ]) {
-    assert.equal(initial.slice(byte, byte + removed.length), removed, name);
+    assert.equal(initial.slice(byte, byte + remove.length), remove, name);
     const final =
-      initial.slice(0, byte) + inserted + initial.slice(byte + removed.length);
+      initial.slice(0, byte) + insert + initial.slice(byte + remove.length);
     const initialSource = writeSource(`${name}-before`, initial);
     const finalSource = writeSource(`${name}-after`, final);
-    for (const [before, after, text, deleteBytes, insert, expected] of [
-      [initialSource, finalSource, final, removed.length, inserted, afterNames],
-      [
-        finalSource,
-        initialSource,
-        initial,
-        inserted.length,
-        removed,
-        beforeNames,
-      ],
+    for (const [before, after, text, deleteBytes, replacement, expected] of [
+      [initialSource, finalSource, final, remove.length, insert, afterNames],
+      [finalSource, initialSource, initial, insert.length, remove, beforeNames],
     ]) {
       for (const output of assertIncrementalEqualsFresh(before, after, name, {
         byte,
         deleteBytes,
-        insert,
+        insert: replacement,
       })) {
         assert.deepEqual(assignmentNames(output, text), expected, name);
       }
