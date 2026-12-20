@@ -25,8 +25,8 @@ enum LexicalSourceKind {
 
 struct LexicalSource {
   enum LexicalSourceKind kind;
-  enum TokenType piece;
-  enum TokenType prefix;
+  enum Token piece;
+  enum Token prefix;
 };
 
 static const struct LexicalSource LEXICAL_SOURCES[TOKEN_COUNT] = {
@@ -44,13 +44,13 @@ static const struct LexicalSource LEXICAL_SOURCES[TOKEN_COUNT] = {
 #undef WHOLE_SOURCE_ENTRY
 };
 
-static const enum TokenType WHOLE_SOURCES[TOKEN_COUNT] = {
+static const enum Token WHOLE_SOURCES[TOKEN_COUNT] = {
 #define WHOLE_SOURCE_SYMBOL(begin, whole) [begin] = whole,
   SH_WHOLE_SOURCE_TOKENS(WHOLE_SOURCE_SYMBOL)
 #undef WHOLE_SOURCE_SYMBOL
 };
 
-static const enum TokenType WORD_INITIAL_SYMBOLS[] = {
+static const enum Token WORD_INITIAL_SYMBOLS[] = {
   LITERAL_BEGIN,
   WORD_FALLBACK_LITERAL_BEGIN,
   WORD_PATTERN_BRACKET_OPEN,
@@ -64,7 +64,7 @@ static const enum TokenType WORD_INITIAL_SYMBOLS[] = {
   BACKQUOTE_START,
 };
 
-static enum TokenType word_initial_source_symbol(enum TokenType symbol) {
+static enum Token word_initial_source_symbol(enum Token symbol) {
   switch (symbol) {
 #define WHOLE_SOURCE_BEGIN(begin, whole) \
   case whole: \
@@ -98,7 +98,7 @@ enum ArithmeticOperatorCategory {
   ARITHMETIC_OPERATOR_CATEGORY_COUNT,
 };
 
-static const enum TokenType
+static const enum Token
   ARITHMETIC_OPERATOR_BOUNDARIES[ARITHMETIC_OPERATOR_CATEGORY_COUNT] = {
     [ARITHMETIC_OPERATOR_CATEGORY_ASSIGNMENT] =
       ARITHMETIC_ASSIGNMENT_OPERATOR_BOUNDARY,
@@ -143,7 +143,7 @@ struct HereDocumentFrame {
 };
 
 struct SourceContext {
-  enum TokenType opener;
+  enum Token opener;
   size_t stage_count;
   size_t count;
   size_t substitution_depth;
@@ -157,9 +157,10 @@ struct ContinuationChange {
 };
 
 struct LexicalEmission {
+  size_t prefix_remaining;
   struct ContinuationChange *changes;
   size_t change_count;
-  enum TokenType symbol;
+  enum Token symbol;
   size_t remaining;
   uint32_t bracket_chains;
   bool active;
@@ -195,28 +196,28 @@ struct ByteBuffer {
 
 static bool scanner_state_fits(const struct Scanner *scanner);
 
-static bool is_here_document_context(enum TokenType opener) {
+static bool is_here_document_context(enum Token opener) {
   return opener == HERE_DOCUMENT_BODY_START ||
     opener == QUOTED_HERE_DOCUMENT_BODY_START;
 }
 
-static bool is_arithmetic_context(enum TokenType opener) {
+static bool is_arithmetic_context(enum Token opener) {
   return opener == ARITHMETIC_LEFT_PARENTHESIS ||
     opener == ARITHMETIC_DYNAMIC_LEFT_PARENTHESIS ||
     opener == ARITHMETIC_SOURCE_LEFT_PARENTHESIS;
 }
 
-static bool is_backquote_context(enum TokenType opener) {
+static bool is_backquote_context(enum Token opener) {
   return opener == BACKQUOTE_START || opener == DOUBLE_QUOTED_BACKQUOTE_START;
 }
 
-static bool is_enclosing_context(enum TokenType opener) {
+static bool is_enclosing_context(enum Token opener) {
   return is_here_document_context(opener) || is_backquote_context(opener);
 }
 
 struct ReservedWord {
   const char *text;
-  enum TokenType symbol;
+  enum Token symbol;
 };
 
 static const struct ReservedWord RESERVED_WORDS[] = {
@@ -770,7 +771,7 @@ static bool is_redirect_operator_suffix(int32_t first, int32_t second) {
   return is_one_of(second, first == '>' ? ">|&" : ">&");
 }
 
-static bool accept_character(TSLexer *lexer, enum TokenType symbol) {
+static bool accept_character(TSLexer *lexer, enum Token symbol) {
   lexer->advance(lexer, false);
   lexer->mark_end(lexer);
   lexer->result_symbol = (TSSymbol)symbol;
@@ -2937,8 +2938,7 @@ static bool scan_here_document_delimiter(
   return true;
 }
 
-static bool
-scan_delimited_character_token(TSLexer *lexer, enum TokenType symbol) {
+static bool scan_delimited_character_token(TSLexer *lexer, enum Token symbol) {
   return accept_character(lexer, symbol) && is_token_delimiter(lexer);
 }
 
@@ -3186,7 +3186,7 @@ scan_command_continuation_operator(TSLexer *lexer, const bool *valid_symbols) {
     return false;
   }
   lexer->advance(lexer, false);
-  enum TokenType symbol = PIPE_CONTINUATION;
+  enum Token symbol = PIPE_CONTINUATION;
   if (lexer->lookahead == character) {
     lexer->advance(lexer, false);
     symbol = AND_OR_CONTINUATION;
@@ -3611,7 +3611,7 @@ static bool arithmetic_operator_boundary_is_valid(const bool *valid_symbols) {
     size_t category = 0; category < ARITHMETIC_OPERATOR_CATEGORY_COUNT;
     category += 1
   ) {
-    enum TokenType symbol = ARITHMETIC_OPERATOR_BOUNDARIES[category];
+    enum Token symbol = ARITHMETIC_OPERATOR_BOUNDARIES[category];
     if (valid_symbols[symbol]) {
       return true;
     }
@@ -3643,7 +3643,7 @@ scan_arithmetic_boundary(TSLexer *lexer, const bool *valid_symbols) {
   enum ArithmeticOperatorCategory category =
     classify_arithmetic_operator(first, second, lexer->lookahead, &length);
   if (category != ARITHMETIC_OPERATOR_CATEGORY_COUNT) {
-    enum TokenType operator_symbol = ARITHMETIC_OPERATOR_BOUNDARIES[category];
+    enum Token operator_symbol = ARITHMETIC_OPERATOR_BOUNDARIES[category];
     if (valid_symbols[operator_symbol]) {
       lexer->result_symbol = (TSSymbol)operator_symbol;
       return true;
@@ -4441,7 +4441,7 @@ static bool scan_declaration_word(
     }
     if (!complete || dynamic || name.length > 8) break;
   }
-  enum TokenType symbol = TOKEN_COUNT;
+  enum Token symbol = TOKEN_COUNT;
   if (complete && !dynamic && is_token_delimiter(lexer)) {
     if (
       (name.length == 6 && memcmp(name.data, "export", 6) == 0) ||
@@ -4674,13 +4674,13 @@ bracket_chains_after_literal(uint32_t chains, int32_t character) {
   return character == '[' ? chains | (1u << BRACKET_PHASE_NEGATION) : chains;
 }
 
-static enum TokenType context_opener(const struct Scanner *scanner) {
+static enum Token context_opener(const struct Scanner *scanner) {
   return scanner->context_count == 0
     ? TOKEN_COUNT
     : scanner->contexts[scanner->context_count - 1].opener;
 }
 
-static bool is_bracket_fallback_context(enum TokenType opener) {
+static bool is_bracket_fallback_context(enum Token opener) {
   return opener == WORD_FALLBACK_LITERAL_BEGIN ||
     opener == ASSIGNMENT_FALLBACK_LITERAL_BEGIN ||
     opener == PARAMETER_FALLBACK_LITERAL_BEGIN;
@@ -4696,7 +4696,7 @@ static uint32_t fallback_chains(const struct Scanner *scanner) {
     : 0;
 }
 
-static enum TokenType pattern_context(const struct Scanner *scanner) {
+static enum Token pattern_context(const struct Scanner *scanner) {
   size_t count =
     scanner->context_count - (in_bracket_fallback(scanner) ? 1 : 0);
   return count == 0 ? TOKEN_COUNT : scanner->contexts[count - 1].opener;
@@ -4707,7 +4707,7 @@ static bool word_pattern_is_filename(const struct Scanner *scanner) {
 }
 
 static bool
-fallback_is_filename(const struct Scanner *scanner, enum TokenType opener) {
+fallback_is_filename(const struct Scanner *scanner, enum Token opener) {
   return opener == WORD_FALLBACK_LITERAL_BEGIN &&
     word_pattern_is_filename(scanner);
 }
@@ -4765,7 +4765,7 @@ static bool scan_pattern_bracket(
 static bool scan_pattern_bracket_hyphen(TSLexer *lexer, const bool *valid) {
   lexer->advance(lexer, false);
   lexer->mark_end(lexer);
-  enum TokenType symbol = PATTERN_BRACKET_HYPHEN;
+  enum Token symbol = PATTERN_BRACKET_HYPHEN;
   if (
     valid[PATTERN_BRACKET_RANGE_OPERATOR] &&
     !pattern_boundary(lexer, valid[PARAMETER_PATTERN_BRACKET_CHARACTER]) &&
@@ -4790,7 +4790,7 @@ static bool scan_pattern_bracket_hyphen(TSLexer *lexer, const bool *valid) {
 static bool scan_pattern_bracket_character(
   struct Scanner *scanner,
   TSLexer *lexer,
-  enum TokenType symbol
+  enum Token symbol
 ) {
   int32_t character = lexer->lookahead;
   if (
@@ -5286,7 +5286,7 @@ static bool finish_command_substitution_body_begin(
   return true;
 }
 
-static enum TokenType classify_arithmetic_source(
+static enum Token classify_arithmetic_source(
   const struct Scanner *scanner,
   TSLexer *lexer,
   struct ArithmeticScan *scan,
@@ -5294,7 +5294,7 @@ static enum TokenType classify_arithmetic_source(
 ) {
   *result = validate_arithmetic_content(scanner, lexer, scan);
 
-  enum TokenType symbol = TOKEN_COUNT;
+  enum Token symbol = TOKEN_COUNT;
   if (
     scan->has_quote &&
     (*result == ARITHMETIC_VALIDATION_VALID ||
@@ -5336,7 +5336,7 @@ static bool scan_arithmetic_left_parenthesis(
   lexer->advance(lexer, false);
   struct ArithmeticScan scan = {0};
   enum ArithmeticValidation result;
-  enum TokenType symbol =
+  enum Token symbol =
     classify_arithmetic_source(scanner, lexer, &scan, &result);
   clear_arithmetic_scan(&scan);
   if (lookahead_is_pending(lexer)) {
@@ -5430,8 +5430,8 @@ scan_braced_numeric_parameter_start(TSLexer *lexer, const bool *valid_symbols) {
     has_nonzero_digit |= lexer->lookahead != '0';
     lexer->advance(lexer, false);
   } while (is_decimal_digit(lexer->lookahead));
-  enum TokenType symbol = has_nonzero_digit ? BRACED_POSITIONAL_PARAMETER_START
-                                            : BRACED_ZERO_PARAMETER_START;
+  enum Token symbol = has_nonzero_digit ? BRACED_POSITIONAL_PARAMETER_START
+                                        : BRACED_ZERO_PARAMETER_START;
   if (valid_symbols[symbol]) {
     lexer->mark_end(lexer);
     lexer->result_symbol = (TSSymbol)symbol;
@@ -5725,7 +5725,10 @@ static bool serialize_scanner_state(
     !write_state_byte(writer, emission_flags) ||
     (scanner->emission.active &&
       (!write_state_size(writer, scanner->emission.symbol) ||
-        !write_state_size(writer, scanner->emission.remaining))) ||
+        !write_state_size(writer, scanner->emission.remaining) ||
+        ((scanner->emission.symbol == DOLLAR_SINGLE_QUOTE_ESCAPE ||
+           scanner->emission.symbol == COMMENT_START) &&
+          !write_state_size(writer, scanner->emission.prefix_remaining)))) ||
     (scanner->emission.tracks_brackets &&
       !write_state_size(writer, scanner->emission.bracket_chains))
   )
@@ -5992,9 +5995,9 @@ static bool deserialize_source_contexts(
       !read_size(state, &repeat) ||
       repeat == 0 ||
       repeat > SIZE_MAX - depth ||
-      (is_bracket_fallback_context((enum TokenType)symbol) &&
+      (is_bracket_fallback_context((enum Token)symbol) &&
         (!read_size(state, &chains) || chains >= BRACKET_CHAINS_LIMIT)) ||
-      (is_enclosing_context((enum TokenType)symbol) &&
+      (is_enclosing_context((enum Token)symbol) &&
         !read_size(state, &substitution_depth)) ||
       !read_byte(state, &disabled) ||
       disabled > 1
@@ -6002,7 +6005,7 @@ static bool deserialize_source_contexts(
       return false;
     }
     scanner->contexts[index] = (struct SourceContext){
-      .opener = (enum TokenType)symbol,
+      .opener = (enum Token)symbol,
       .stage_count = stage_count,
       .count = repeat,
       .substitution_depth = substitution_depth,
@@ -6041,7 +6044,13 @@ static bool deserialize_emission(
   ) {
     return false;
   }
-  scanner->emission.symbol = (enum TokenType)symbol;
+  scanner->emission.symbol = (enum Token)symbol;
+  if (
+    (symbol == DOLLAR_SINGLE_QUOTE_ESCAPE || symbol == COMMENT_START) &&
+    (!read_size(state, &scanner->emission.prefix_remaining) ||
+      scanner->emission.prefix_remaining > scanner->emission.remaining)
+  )
+    return false;
   size_t chains = 0;
   if (
     scanner->emission.tracks_brackets &&
@@ -6349,7 +6358,7 @@ scan_dispatch(struct Scanner *scanner, TSLexer *lexer, const bool *valid) {
   ) {
     return scan_pattern_bracket_hyphen(lexer, valid);
   }
-  const enum TokenType bracket_characters[] = {
+  const enum Token bracket_characters[] = {
     PARAMETER_PATTERN_BRACKET_CHARACTER,
     PATTERN_BRACKET_CHARACTER,
   };
@@ -6409,7 +6418,7 @@ static void complete_ambiguous_substitutions(struct LookaheadLexer *lookahead) {
         lookahead->lexer.advance(&lookahead->lexer, false);
         substitution.scan_started = true;
       }
-      enum TokenType symbol = classify_arithmetic_source(
+      enum Token symbol = classify_arithmetic_source(
         &substitution.context,
         &lookahead->lexer,
         &substitution.scan,
@@ -6599,8 +6608,7 @@ grow_source_stages(struct Scanner *scanner, size_t added) {
   return stages + count - 1;
 }
 
-static bool
-source_context_push(struct Scanner *scanner, enum TokenType opener) {
+static bool source_context_push(struct Scanner *scanner, enum Token opener) {
   size_t depth = 0;
   for (size_t index = 0; index < scanner->context_count; index += 1) {
     size_t count = scanner->contexts[index].count;
@@ -6739,9 +6747,8 @@ static bool begin_here_document_end(
   const struct HereDocumentBoundary *bound,
   const bool *valid
 ) {
-  enum TokenType symbol = bound->document.quoted
-    ? QUOTED_HERE_DOCUMENT_END_BEGIN
-    : HERE_DOCUMENT_END_BEGIN;
+  enum Token symbol = bound->document.quoted ? QUOTED_HERE_DOCUMENT_END_BEGIN
+                                             : HERE_DOCUMENT_END_BEGIN;
   if (!valid[symbol]) {
     return false;
   }
@@ -6764,8 +6771,7 @@ static bool begin_here_document_end(
   return true;
 }
 
-static bool
-source_context_commit(struct Scanner *scanner, enum TokenType symbol) {
+static bool source_context_commit(struct Scanner *scanner, enum Token symbol) {
   switch (symbol) {
     case SQ_OPEN:
     case DQ_OPEN:
@@ -6852,10 +6858,21 @@ static uint32_t bracket_chains_after_token(
   return chains;
 }
 
+static size_t dollar_escape_prefix(const struct LogicalLexer *input) {
+  if (input->cursor.logical_count < 2) return 0;
+  const struct SourceCharacter *chars = input->cursor.logical;
+  const int32_t code = chars[1].value;
+  const bool octal = code >= '0' && code <= '7';
+  if (!octal && code != 'x' && code != 'u' && code != 'U' && code != 'c')
+    return 0;
+  const size_t end = input->base + (size_t)chars[octal ? 0 : 1].origin.end;
+  return end < input->mark ? end : 0;
+}
+
 static bool begin_lexical_emission(
   struct Scanner *scanner,
   const struct LogicalLexer *input,
-  enum TokenType symbol,
+  enum Token symbol,
   const bool *valid,
   bool recovering
 ) {
@@ -6869,7 +6886,10 @@ static bool begin_lexical_emission(
     .remaining = input->mark,
     .active = true,
   };
-  enum TokenType whole = WHOLE_SOURCES[symbol];
+  if (symbol == COMMENT_START) scanner->emission.prefix_remaining = 1;
+  if (symbol == DOLLAR_SINGLE_QUOTE_ESCAPE)
+    scanner->emission.prefix_remaining = dollar_escape_prefix(input);
+  enum Token whole = WHOLE_SOURCES[symbol];
   if (whole != 0 && valid[whole]) {
     bool fragmented = false;
     for (size_t index = 0; index < input->cursor.removal_count; index += 1) {
@@ -6948,7 +6968,7 @@ removal_has_newline(const struct SourceCursor *cursor, int64_t newline) {
 }
 
 struct EmissionStep {
-  enum TokenType symbol;
+  enum Token symbol;
   size_t cut;
   bool accepted;
 };
@@ -6956,14 +6976,14 @@ struct EmissionStep {
 static struct EmissionStep emit_whole_source(
   TSLexer *lexer,
   struct SourceCursor *cursor,
-  enum TokenType symbol,
+  enum Token symbol,
   size_t remaining
 ) {
   struct EmissionStep step = {.symbol = symbol, .accepted = true};
   while (step.accepted && step.cut < remaining) {
-    step.accepted = !lexer->eof(lexer) && source_feed(cursor, lexer->lookahead);
+    step.accepted =
+      !lexer->eof(lexer) && source_feed(cursor, take_source_character(lexer));
     if (step.accepted) {
-      lexer->advance(lexer, false);
       step.cut += 1;
     }
   }
@@ -6986,14 +7006,14 @@ emit_removed_newline(TSLexer *lexer, struct SourceCursor *cursor) {
 static struct EmissionStep emit_single_character(
   TSLexer *lexer,
   struct SourceCursor *cursor,
-  enum TokenType symbol
+  enum Token symbol
 ) {
   struct EmissionStep step = {
     .symbol = symbol,
     .cut = 1,
-    .accepted = !lexer->eof(lexer) && source_feed(cursor, lexer->lookahead),
+    .accepted =
+      !lexer->eof(lexer) && source_feed(cursor, take_source_character(lexer)),
   };
-  lexer->advance(lexer, false);
   lexer->mark_end(lexer);
   return step;
 }
@@ -7001,7 +7021,7 @@ static struct EmissionStep emit_single_character(
 static struct EmissionStep emit_backslash(
   TSLexer *lexer,
   struct SourceCursor *cursor,
-  enum TokenType symbol,
+  enum Token symbol,
   size_t remaining,
   bool *removed_newline
 ) {
@@ -7026,17 +7046,18 @@ static struct EmissionStep emit_backslash(
 static struct EmissionStep emit_source_run(
   TSLexer *lexer,
   struct SourceCursor *cursor,
-  enum TokenType symbol,
+  enum Token symbol,
   size_t remaining,
   bool punctuation
 ) {
   struct EmissionStep step = {.symbol = symbol, .accepted = true};
   do {
-    if (lexer->eof(lexer) || !source_feed(cursor, lexer->lookahead)) {
+    if (
+      lexer->eof(lexer) || !source_feed(cursor, take_source_character(lexer))
+    ) {
       step.accepted = false;
       break;
     }
-    lexer->advance(lexer, false);
     step.cut += 1;
     lexer->mark_end(lexer);
   } while (
@@ -7049,7 +7070,7 @@ static struct EmissionStep emit_source_run(
 }
 
 static bool
-finish_lexical_emission(struct Scanner *scanner, enum TokenType completed) {
+finish_lexical_emission(struct Scanner *scanner, enum Token completed) {
   struct LexicalEmission *emission = &scanner->emission;
   bool punctuation =
     LEXICAL_SOURCES[emission->symbol].kind == LEXICAL_SOURCE_PHYSICAL;
@@ -7136,9 +7157,11 @@ static bool emit_physical_source(
     return false;
   }
   bool punctuation = source->kind == LEXICAL_SOURCE_PHYSICAL;
-  enum TokenType symbol = emission->symbol == SOURCE_BEGIN ? REMOVED_SOURCE
-    : punctuation                                          ? source->prefix
-                                                           : source->piece;
+  enum Token symbol = emission->symbol == SOURCE_BEGIN ? REMOVED_SOURCE
+    : punctuation                                      ? source->prefix
+                                                       : source->piece;
+  if (emission->prefix_remaining && remaining > emission->prefix_remaining)
+    remaining = emission->prefix_remaining;
   struct EmissionStep step;
   if (source->kind == LEXICAL_SOURCE_WHOLE) {
     step = emit_whole_source(lexer, &cursor, symbol, remaining);
@@ -7158,8 +7181,11 @@ static bool emit_physical_source(
   } else {
     step = emit_source_run(lexer, &cursor, symbol, remaining, punctuation);
   }
+  if (emission->prefix_remaining && step.symbol == source->piece)
+    step.symbol = emission->symbol == COMMENT_START ? COMMENT_MARKER
+                                                    : ESCAPE_INTRODUCER_PIECE;
   bool accepted = step.accepted &&
-    step.cut <= emission->remaining &&
+    step.cut <= remaining &&
     valid[step.symbol] &&
     emission_checkpoint(scanner, &cursor, step.cut);
   source_cursor_clear(&cursor);
@@ -7167,6 +7193,7 @@ static bool emit_physical_source(
     return false;
   }
   emission->remaining -= step.cut;
+  if (emission->prefix_remaining) emission->prefix_remaining -= step.cut;
   if (!apply_continuation_changes(scanner)) return false;
   lexer->result_symbol = (TSSymbol)step.symbol;
   return emission->remaining > 0 ||
@@ -7178,7 +7205,7 @@ static bool emit_physical_source(
 
 struct LexicalOperator {
   const char *spelling;
-  enum TokenType symbol;
+  enum Token symbol;
 };
 
 static const struct LexicalOperator LEXICAL_OPERATORS[] = {
@@ -7260,7 +7287,7 @@ static bool lexical_operator(TSLexer *lexer, const bool *valid) {
   for (size_t index = 0; index < LEXICAL_OPERATOR_COUNT; index += 1) {
     candidates[index] = valid[LEXICAL_OPERATORS[index].symbol];
   }
-  enum TokenType symbol = TOKEN_COUNT;
+  enum Token symbol = TOKEN_COUNT;
   for (size_t length = 0;; length += 1) {
     bool matched = false;
     for (size_t index = 0; index < LEXICAL_OPERATOR_COUNT; index += 1) {
@@ -7293,7 +7320,7 @@ static bool lexical_operator(TSLexer *lexer, const bool *valid) {
   return true;
 }
 
-static bool lexical_name(TSLexer *lexer, enum TokenType symbol) {
+static bool lexical_name(TSLexer *lexer, enum Token symbol) {
   if (!is_name_start_character(lexer->lookahead)) {
     return false;
   }
@@ -7319,7 +7346,7 @@ static bool lexical_arithmetic_word(TSLexer *lexer, const bool *valid) {
   if (!is_name_character(lexer->lookahead)) {
     return false;
   }
-  enum TokenType prefix = TOKEN_COUNT;
+  enum Token prefix = TOKEN_COUNT;
   int state = DYNAMIC_LEX_START;
   do {
     if (state >= 0) {
@@ -7332,7 +7359,7 @@ static bool lexical_arithmetic_word(TSLexer *lexer, const bool *valid) {
     }
   } while (is_name_character(lexer->lookahead));
   uint16_t token = state >= 0 ? dynamic_arithmetic_token((uint8_t)state) : 0;
-  enum TokenType symbol = token == (1u << DYNAMIC_ARITHMETIC_NAME)
+  enum Token symbol = token == (1u << DYNAMIC_ARITHMETIC_NAME)
     ? ARITHMETIC_VARIABLE_BEGIN
     : token == (1u << DYNAMIC_ARITHMETIC_NUMBER)
     ? ARITHMETIC_NUMBER_BEGIN
@@ -7358,7 +7385,7 @@ quoted_escape_character(int32_t character, bool double_quoted, bool parameter) {
     (parameter && character == '}');
 }
 
-static bool lexical_escape(TSLexer *lexer, enum TokenType symbol) {
+static bool lexical_escape(TSLexer *lexer, enum Token symbol) {
   if (lexer->lookahead != '\\') {
     return false;
   }
@@ -7381,7 +7408,7 @@ static bool lexical_escape(TSLexer *lexer, enum TokenType symbol) {
   return true;
 }
 
-static bool lexical_text(struct LogicalLexer *input, enum TokenType symbol) {
+static bool lexical_text(struct LogicalLexer *input, enum Token symbol) {
   TSLexer *lexer = &input->lexer;
   bool consumed = false;
   bool parameter = symbol == DOUBLE_QUOTED_PARAMETER_TEXT_BEGIN;
@@ -7436,7 +7463,7 @@ static bool lexical_text(struct LogicalLexer *input, enum TokenType symbol) {
 
 struct LexicalPunctuation {
   int32_t character;
-  enum TokenType symbol;
+  enum Token symbol;
 };
 
 static const struct LexicalPunctuation LEXICAL_PUNCTUATION[] = {
@@ -7505,7 +7532,7 @@ static bool lexical_punctuation(TSLexer *lexer, const bool *valid) {
   return false;
 }
 
-static enum TokenType parameter_hash_symbol(TSLexer *lexer) {
+static enum Token parameter_hash_symbol(TSLexer *lexer) {
   lexer->advance(lexer, false);
   int32_t character = lexer->lookahead;
   if (is_name_start_character(character)) {
@@ -7537,7 +7564,7 @@ static bool lexical_classify(struct LogicalLexer *input, const bool *valid) {
     return true;
   }
   logical_rewind(input);
-  const enum TokenType names[] = {NAME_BEGIN, VARIABLE_NAME_BEGIN};
+  const enum Token names[] = {NAME_BEGIN, VARIABLE_NAME_BEGIN};
   for (size_t index = 0; index < sizeof(names) / sizeof(names[0]); index += 1) {
     if (valid[names[index]] && lexical_name(lexer, names[index])) {
       return true;
@@ -7559,7 +7586,7 @@ static bool lexical_classify(struct LogicalLexer *input, const bool *valid) {
     return true;
   }
   logical_rewind(input);
-  const enum TokenType escapes[] = {
+  const enum Token escapes[] = {
     ESCAPED_CHARACTER_BEGIN,
     DOUBLE_QUOTE_ESCAPE_BEGIN,
     DOUBLE_QUOTED_PARAMETER_ESCAPE_BEGIN,
@@ -7596,7 +7623,7 @@ static bool lexical_classify(struct LogicalLexer *input, const bool *valid) {
     return true;
   }
   if (lexer->lookahead == '#' && valid[PARAMETER_LENGTH_OPERATOR_BEGIN]) {
-    enum TokenType symbol = parameter_hash_symbol(lexer);
+    enum Token symbol = parameter_hash_symbol(lexer);
     logical_rewind(input);
     if (symbol == TOKEN_COUNT) {
       return false;
@@ -7639,7 +7666,7 @@ static bool lexical_classify(struct LogicalLexer *input, const bool *valid) {
   ) {
     return accept_character(lexer, UNBRACED_POSITIONAL_PARAMETER_BEGIN);
   }
-  const enum TokenType texts[] = {
+  const enum Token texts[] = {
     SINGLE_QUOTE_CONTENT_BEGIN,
     DOUBLE_QUOTE_TEXT_BEGIN,
     DOUBLE_QUOTED_PARAMETER_TEXT_BEGIN,
@@ -7677,7 +7704,7 @@ static bool pattern_structured_start(struct LogicalLexer *input) {
     follower == '\'';
 }
 
-static bool is_tilde_context(enum TokenType opener) {
+static bool is_tilde_context(enum Token opener) {
   return opener == WORD_TILDE_START ||
     opener == ASSIGNMENT_TILDE_START ||
     opener == PARAMETER_TILDE_START;
@@ -7686,7 +7713,7 @@ static bool is_tilde_context(enum TokenType opener) {
 static bool lexical_pattern_probe(
   const struct Scanner *scanner,
   struct LogicalLexer *input,
-  enum TokenType literal_symbol,
+  enum Token literal_symbol,
   uint32_t *chains,
   bool *complete
 ) {
@@ -7696,7 +7723,7 @@ static bool lexical_pattern_probe(
   enum PatternMode mode = parameter ? PATTERN_PARAMETER
     : assignment                    ? PATTERN_ASSIGNMENT
                                     : PATTERN_WORD;
-  enum TokenType context = pattern_context(scanner);
+  enum Token context = pattern_context(scanner);
   if (mode == PATTERN_WORD && word_pattern_is_filename(scanner)) {
     mode = PATTERN_FILENAME;
   }
@@ -7719,7 +7746,7 @@ static bool lexical_pattern_probe(
 
 static bool lexical_pattern_content(
   struct LogicalLexer *input,
-  enum TokenType symbol,
+  enum Token symbol,
   const bool *valid
 ) {
   TSLexer *lexer = &input->lexer;
@@ -7733,9 +7760,9 @@ static bool lexical_pattern_content(
       symbol == PARAMETER_PATTERN_COLLATING_CHARACTER_BEGIN
     ? '.'
     : '=';
-  enum TokenType closer = text ? PATTERN_CHARACTER_CLASS_END_COLON
-    : marker == '.'            ? PUNCT_DOT
-                               : PUNCT_EQUALS;
+  enum Token closer = text ? PATTERN_CHARACTER_CLASS_END_COLON
+    : marker == '.'        ? PUNCT_DOT
+                           : PUNCT_EQUALS;
   bool has_content = valid[closer];
   bool consumed = false;
   while (
@@ -7752,9 +7779,6 @@ static bool lexical_pattern_content(
     lexer->mark_end(lexer);
     consumed = true;
     has_content = true;
-    if (!text) {
-      break;
-    }
   }
   lexer->result_symbol = (TSSymbol)symbol;
   return consumed;
@@ -7774,15 +7798,15 @@ static bool tilde_prefix_is_plain(
 static bool lexical_pattern_literal(
   const struct Scanner *scanner,
   struct LogicalLexer *input,
-  enum TokenType symbol,
+  enum Token symbol,
   const bool *valid
 ) {
   TSLexer *lexer = &input->lexer;
   bool parameter = symbol == PARAMETER_LITERAL_BEGIN;
   bool assignment = symbol == ASSIGNMENT_LITERAL_BEGIN;
-  enum TokenType fallback_symbol = parameter ? PARAMETER_FALLBACK_LITERAL_BEGIN
-    : assignment                             ? ASSIGNMENT_FALLBACK_LITERAL_BEGIN
-                                             : WORD_FALLBACK_LITERAL_BEGIN;
+  enum Token fallback_symbol = parameter ? PARAMETER_FALLBACK_LITERAL_BEGIN
+    : assignment                         ? ASSIGNMENT_FALLBACK_LITERAL_BEGIN
+                                         : WORD_FALLBACK_LITERAL_BEGIN;
   bool tilde = is_tilde_context(pattern_context(scanner));
   bool consumed = false;
   uint32_t chains = fallback_chains(scanner);
@@ -7837,9 +7861,9 @@ static bool lexical_pattern_classify(
   if (lexer->lookahead == '#' && valid[SPECIAL_PARAMETER_HASH_BEGIN]) {
     return false;
   }
-  enum TokenType context = context_opener(scanner);
+  enum Token context = context_opener(scanner);
   if (is_bracket_fallback_context(context)) {
-    enum TokenType parent = pattern_context(scanner);
+    enum Token parent = pattern_context(scanner);
     bool boundary =
       pattern_boundary(lexer, context == PARAMETER_FALLBACK_LITERAL_BEGIN) ||
       (context == ASSIGNMENT_FALLBACK_LITERAL_BEGIN &&
@@ -7849,7 +7873,7 @@ static bool lexical_pattern_classify(
         (lexer->lookahead == '/' ||
           (parent == ASSIGNMENT_TILDE_START && lexer->lookahead == ':')));
     if (boundary) {
-      const enum TokenType ends[] = {
+      const enum Token ends[] = {
         WORD_BRACKET_FALLBACK_END,
         ASSIGNMENT_BRACKET_FALLBACK_END,
         PARAMETER_BRACKET_FALLBACK_END
@@ -7866,7 +7890,7 @@ static bool lexical_pattern_classify(
       return false;
     }
   }
-  const enum TokenType contents[] = {
+  const enum Token contents[] = {
     PARAMETER_PATTERN_CLASS_CONTENT_BEGIN,
     PATTERN_CLASS_CONTENT_BEGIN,
     PARAMETER_PATTERN_COLLATING_CHARACTER_BEGIN,
@@ -7888,7 +7912,7 @@ static bool lexical_pattern_classify(
     lexer->lookahead == '[' &&
     (valid[WORD_PATTERN_BRACKET_OPEN] || valid[PARAMETER_PATTERN_BRACKET_OPEN])
   ) {
-    enum TokenType literal = valid[PARAMETER_PATTERN_BRACKET_OPEN]
+    enum Token literal = valid[PARAMETER_PATTERN_BRACKET_OPEN]
       ? PARAMETER_LITERAL_BEGIN
       : valid[ASSIGNMENT_LITERAL_BEGIN] ? ASSIGNMENT_LITERAL_BEGIN
                                         : LITERAL_BEGIN;
@@ -7905,7 +7929,7 @@ static bool lexical_pattern_classify(
       );
     }
   }
-  enum TokenType member = valid[PARAMETER_PATTERN_BRACKET_CHARACTER]
+  enum Token member = valid[PARAMETER_PATTERN_BRACKET_CHARACTER]
     ? PARAMETER_PATTERN_BRACKET_CHARACTER
     : PATTERN_BRACKET_CHARACTER;
   bool parameter = member == PARAMETER_PATTERN_BRACKET_CHARACTER;
@@ -7936,7 +7960,7 @@ static bool lexical_pattern_classify(
   ) {
     return false;
   }
-  const enum TokenType literals[] = {
+  const enum Token literals[] = {
     ASSIGNMENT_LITERAL_BEGIN,
     PARAMETER_LITERAL_BEGIN,
     LITERAL_BEGIN,
@@ -7965,11 +7989,11 @@ static bool scan_tilde_end(
   struct LogicalLexer *input,
   const bool *valid
 ) {
-  enum TokenType context = context_opener(scanner);
+  enum Token context = context_opener(scanner);
   if (!is_tilde_context(context)) {
     return false;
   }
-  enum TokenType end =
+  enum Token end =
     context == ASSIGNMENT_TILDE_START ? ASSIGNMENT_TILDE_END : WORD_TILDE_END;
   int32_t character = input->lexer.lookahead;
   if (
@@ -8069,7 +8093,7 @@ static bool classify_logical_source(
       lookahead_append(&lookahead, 0) &&
       scan_declaration_word(scanner, &lookahead.lexer, valid) &&
       !lookahead_is_pending(&lookahead.lexer);
-    enum TokenType symbol = (enum TokenType)lookahead.lexer.result_symbol;
+    enum Token symbol = (enum Token)lookahead.lexer.result_symbol;
     lookahead_clear(&lookahead);
     logical_rewind(input);
     if (declaration) {
@@ -8085,7 +8109,7 @@ static bool classify_logical_source(
     logical_rewind(input);
   }
   if (input->lexer.lookahead == '\n') {
-    enum TokenType symbol =
+    enum Token symbol =
       valid[HERE_DOCUMENT_LINE_END] && has_startable_pending_document(scanner)
       ? HERE_DOCUMENT_LINE_END
       : valid[COMMENT_LINE_END] ? COMMENT_LINE_END
@@ -8182,7 +8206,7 @@ static bool classify_word_start(
 }
 
 static bool recovery_word_context(const struct Scanner *scanner) {
-  enum TokenType opener = context_opener(scanner);
+  enum Token opener = context_opener(scanner);
   return opener == PARAMETER_OPEN ||
     opener == DQ_OPEN ||
     opener == SQ_OPEN ||
@@ -8190,7 +8214,7 @@ static bool recovery_word_context(const struct Scanner *scanner) {
 }
 
 static bool recovery_shell_level(const struct Scanner *scanner) {
-  enum TokenType opener = context_opener(scanner);
+  enum Token opener = context_opener(scanner);
   return opener == TOKEN_COUNT ||
     opener == COMMAND_OPEN ||
     is_backquote_context(opener);
@@ -8198,7 +8222,7 @@ static bool recovery_shell_level(const struct Scanner *scanner) {
 
 static bool recovery_parameter_is_quoted(const struct Scanner *scanner) {
   for (size_t index = scanner->context_count; index > 0; index -= 1) {
-    enum TokenType opener = scanner->contexts[index - 1].opener;
+    enum Token opener = scanner->contexts[index - 1].opener;
     if (opener != PARAMETER_OPEN) {
       return opener == DQ_OPEN ||
         opener == HERE_DOCUMENT_BODY_START ||
@@ -8238,6 +8262,8 @@ select_recovery_symbols(const struct Scanner *scanner, bool *valid) {
     [DSEMI_BEGIN] = true,
     [SEMI_AND_BEGIN] = true,
     [LOGICAL_NEWLINE_BEGIN] = true,
+    [COMMENT_MARKER] = true,
+    [ESCAPE_INTRODUCER_PIECE] = true,
 #define LEXICAL_RECOVERY_SYMBOL(begin, piece) [piece] = true,
     SH_LEXICAL_SOURCE_TOKENS(LEXICAL_RECOVERY_SYMBOL)
 #undef LEXICAL_RECOVERY_SYMBOL
@@ -8280,7 +8306,7 @@ select_recovery_symbols(const struct Scanner *scanner, bool *valid) {
       valid[index] = false;
     }
   }
-  enum TokenType opener = context_opener(scanner);
+  enum Token opener = context_opener(scanner);
   if (opener == SQ_OPEN) {
     valid[SQ_CLOSE] = true;
     valid[SINGLE_QUOTE_CONTENT_BEGIN] = true;
@@ -8387,7 +8413,7 @@ static bool classify_recovery_source(
 static bool track_bracket_fallback(
   struct Scanner *scanner,
   struct LogicalLexer *input,
-  enum TokenType symbol,
+  enum Token symbol,
   const bool *valid
 ) {
   struct LexicalEmission *emission = &scanner->emission;
@@ -8403,8 +8429,8 @@ static bool track_bracket_fallback(
   if (!in_bracket_fallback(scanner)) {
     return true;
   }
-  enum TokenType opener = context_opener(scanner);
-  enum TokenType literal = opener == PARAMETER_FALLBACK_LITERAL_BEGIN
+  enum Token opener = context_opener(scanner);
+  enum Token literal = opener == PARAMETER_FALLBACK_LITERAL_BEGIN
     ? PARAMETER_LITERAL_BEGIN
     : opener == ASSIGNMENT_FALLBACK_LITERAL_BEGIN ? ASSIGNMENT_LITERAL_BEGIN
                                                   : LITERAL_BEGIN;
@@ -8504,7 +8530,7 @@ static bool scan_source(
     return emit_physical_source(scanner, lexer, valid);
   }
   lexer->mark_end(lexer);
-  const enum TokenType ends[] = {
+  const enum Token ends[] = {
     COMMAND_SUBSTITUTION_END,
     ARITHMETIC_EXPANSION_END,
   };
@@ -8515,7 +8541,7 @@ static bool scan_source(
     }
   }
   if (scanner->active_frame.count > 0) {
-    enum TokenType body = scanner->active_frame.documents[0].quoted
+    enum Token body = scanner->active_frame.documents[0].quoted
       ? QUOTED_HERE_DOCUMENT_BODY_START
       : HERE_DOCUMENT_BODY_START;
     if (valid[body]) {
@@ -8571,7 +8597,7 @@ static bool scan_source(
     recovering ? classify_recovery_source(scanner, &input, valid)
                : classify_logical_source(scanner, &input, valid)
   ) {
-    enum TokenType symbol = (enum TokenType)input.lexer.result_symbol;
+    enum Token symbol = (enum Token)input.lexer.result_symbol;
     lexer->result_symbol = (TSSymbol)symbol;
     if (
       symbol < TOKEN_COUNT &&

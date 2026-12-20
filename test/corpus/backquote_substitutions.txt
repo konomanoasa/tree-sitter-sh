@@ -1170,8 +1170,7 @@ E
                                           name: (cmd_name
                                             (word
                                               (literal)))))))))))
-                          (comment
-                            (comment_text)))
+                          (comment))
                         (line_continuation)))))))))))
     separator: (newline_list)
     command: (complete_command
@@ -1252,8 +1251,8 @@ E
                             (newline_list
                               (here_document_sequence
                                 comment: (comment
-                                  (comment_text
-                                    (line_continuation)))
+                                  (line_continuation)
+                                  (comment_text))
                                 line_end: (here_document_line_end)
                                 document: (here_document
                                   end: (here_document_end

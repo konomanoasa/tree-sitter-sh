@@ -88,7 +88,6 @@ printf [a] [abc] [!a-z] []-] [a-zA-Z] [^a] [*?] [a-*] [*-z] [[:alpha:]] [[.ch.]]
                       (pattern_bracket_source
                         members: (pattern_bracket_members_source
                           member: (pattern_collating_symbol_source
-                            element: (pattern_collating_symbol_character_source)
                             element: (pattern_collating_symbol_character_source)))))
                     word: (word
                       (pattern_bracket_source
@@ -2822,7 +2821,6 @@ printf [[..].]] "${value#[[..]x.]]}"
                       (pattern_bracket_source
                         members: (pattern_bracket_members_source
                           member: (pattern_collating_symbol_source
-                            element: (pattern_collating_symbol_character_source)
                             element: (pattern_collating_symbol_character_source)))))
                     word: (word
                       (double_quoted
@@ -2833,8 +2831,6 @@ printf [[..].]] "${value#[[..]x.]]}"
                             (pattern_bracket_source
                               members: (pattern_bracket_members_source
                                 member: (pattern_collating_symbol_source
-                                  element: (pattern_collating_symbol_character_source)
-                                  element: (pattern_collating_symbol_character_source)
                                   element: (pattern_collating_symbol_character_source)))))))))))))))))
   trailing: (linebreak
     (newline_list)))
@@ -2959,8 +2955,7 @@ Collating literal dollar
 0:7  - 0:13                                 member: pattern_collating_symbol_source
 0:7  - 0:8                                    "["
 0:8  - 0:9                                    "."
-0:9  - 0:10                                   element: pattern_collating_symbol_character_source `$`
-0:10 - 0:11                                   element: pattern_collating_symbol_character_source ` `
+0:9  - 0:11                                   element: pattern_collating_symbol_character_source `$ `
 0:11 - 0:12                                   "."
 0:12 - 0:13                                   "]"
 0:13 - 0:14                               "]"
@@ -4183,7 +4178,8 @@ Nested comment
 0:9  - 1:0                                                          linebreak
 0:9  - 1:0                                                            newline_list
 0:9  - 0:20                                                             comment
-0:9  - 0:20                                                               comment_text `# comment )`
+0:9  - 0:10                                                               "#"
+0:10 - 0:20                                                               comment_text ` comment )`
 0:20 - 1:0                                                              "\n"
 1:0  - 1:1                                                          complete_commands
 1:0  - 1:1                                                            command: complete_command

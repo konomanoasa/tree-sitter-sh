@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
+  assertLicenses,
   assertMetadata,
   execute,
   packageName,
@@ -49,6 +56,7 @@ test("sdist, wheel and npm archives install the public Python binding in isolate
     const source = join(directory, "source");
     for (const path of [
       "LICENSE",
+      "PARSING_POLICY.md",
       "README.md",
       "bindings/python",
       "pyproject.toml",
@@ -102,6 +110,12 @@ test("sdist, wheel and npm archives install the public Python binding in isolate
         ["pip", "install", "--python", executable, archive, runtime],
         directory,
       );
+      assert.deepEqual(
+        readFileSync(
+          join(environment, "share", "doc", packageName, "PARSING_POLICY.md"),
+        ),
+        readFileSync(join(root, "PARSING_POLICY.md")),
+      );
       const result = execute(
         executable,
         ["-I", join(root, "test/bindings.test.py")],
@@ -110,15 +124,24 @@ test("sdist, wheel and npm archives install the public Python binding in isolate
       );
       assert.match(result.stderr, /^Ran [1-9][0-9]* tests? in /m);
       assert.match(result.stderr, /^OK$/m);
-      run(
+      const licenses = run(
         executable,
         [
           "-I",
           "-c",
-          "from importlib.resources import files; assert not files('tree_sitter_sh').joinpath('binding.c').is_file()",
+          [
+            "from importlib.metadata import distribution",
+            "from importlib.resources import files",
+            "from sys import argv",
+            "assert not files('tree_sitter_sh').joinpath('binding.c').is_file()",
+            "dist = distribution(argv[1])",
+            "print(next(p.locate().parent for p in dist.files if p.parts[-2:] == ('licenses', 'LICENSE')))",
+          ].join("\n"),
+          packageName,
         ],
         directory,
       );
+      assertLicenses(licenses.trim());
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });

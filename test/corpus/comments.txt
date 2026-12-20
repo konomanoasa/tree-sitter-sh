@@ -261,7 +261,8 @@ EOF
 0:0  - 1:0      leading: linebreak
 0:0  - 1:0        newline_list
 0:2  - 0:11         comment
-0:2  - 0:11           comment_text `# leading`
+0:2  - 0:3            "#"
+0:3  - 0:11           comment_text ` leading`
 0:11 - 1:0          "\n"
 1:0  - 2:9      commands: complete_commands
 1:0  - 1:7        command: complete_command
@@ -276,7 +277,8 @@ EOF
 1:0  - 1:7                          literal `command`
 1:7  - 2:0        separator: newline_list
 1:8  - 1:18         comment
-1:8  - 1:18           comment_text `# trailing`
+1:8  - 1:9            "#"
+1:9  - 1:18           comment_text ` trailing`
 1:18 - 2:0          "\n"
 2:0  - 2:9        command: complete_command
 2:0  - 2:9          body: list
@@ -299,7 +301,8 @@ EOF
 2:9  - 5:0        newline_list
 2:9  - 5:0          here_document_sequence
 2:10 - 2:23           comment: comment
-2:10 - 2:23             comment_text `# declaration`
+2:10 - 2:11             "#"
+2:11 - 2:23             comment_text ` declaration`
 2:23 - 3:0            line_end: here_document_line_end
 2:23 - 2:24             `\n`
 3:0  - 5:0            document: here_document
@@ -321,7 +324,8 @@ word
 0:0 - 1:0     leading: linebreak
 0:0 - 1:0       newline_list
 0:0 - 0:4         comment
-0:0 - 0:4           comment_text `#ab\\`
+0:0 - 0:1           "#"
+0:1 - 0:4           comment_text `ab\\`
 0:4 - 1:0         "\n"
 1:0 - 1:4     commands: complete_commands
 1:0 - 1:4       command: complete_command

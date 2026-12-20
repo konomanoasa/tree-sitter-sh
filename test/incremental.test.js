@@ -17,6 +17,16 @@ import { editingWorkloads } from "./support/workloads.js";
 
 for (const { name, source, edit } of [
   {
+    name: "a hex argument loses its final digit",
+    source: ": $'\\x41Z'\n",
+    edit: { byte: 7, deleteBytes: 1, insert: "" },
+  },
+  {
+    name: "a comment loses its body",
+    source: "#abc\n",
+    edit: { byte: 1, deleteBytes: 3, insert: "" },
+  },
+  {
     name: "Unicode content changes rows and byte columns",
     source: "printf '終😀'\necho after\n",
     edit: { byte: 8, deleteBytes: 7, insert: "é\n行" },

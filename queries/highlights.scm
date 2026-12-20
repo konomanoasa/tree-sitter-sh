@@ -46,9 +46,15 @@
 [
   (escaped_character)
   (double_quote_escape)
-  (dollar_single_quote_escape)
+  (escape_introducer)
+  (escape_argument)
+  (dollar_single_quote_escape
+    !argument)
   (here_document_escape)
 ] @string.escape
+
+(comment
+  "#" @comment)
 
 (comment_text) @comment
 
@@ -162,11 +168,6 @@
   ";" @punctuation.delimiter)
 
 [
-  (parameter_expansion
-    [
-      "{"
-      "}"
-    ] @punctuation.bracket)
   (command_substitution
     [
       "("
@@ -216,7 +217,13 @@
 ]
 
 (parameter_expansion
-  "$" @variable
+  [
+    "{"
+    "}"
+  ] @punctuation.special)
+
+(parameter_expansion
+  "$" @punctuation.special
   parameter: [
     (variable_name)
     (positional_parameter)

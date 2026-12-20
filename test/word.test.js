@@ -1105,24 +1105,24 @@ const fixtures = [
     brackets: 1,
   },
   {
-    name: "collating symbols keep every logical character",
+    name: "collating symbols join text across continuations",
     source: ": [§[§.c§h.§]§]\n",
     type: "pattern_collating_symbol_character_source",
-    texts: ["c", "h"],
+    texts: ["ch"],
     brackets: 1,
   },
   {
-    name: "collating marker inside content is a character",
+    name: "an interior dot stays in the collating name",
     source: ": [[.a§.§b.]]\n",
     type: "pattern_collating_symbol_character_source",
-    texts: ["a", ".", "b"],
+    texts: ["a.b"],
     brackets: 1,
   },
   {
-    name: "equivalence marker inside content is a character",
+    name: "an interior equals sign stays in the equivalence name",
     source: ": [[=a§=§b=]]\n",
     type: "pattern_equivalence_class_character_source",
-    texts: ["a", "=", "b"],
+    texts: ["a=b"],
     brackets: 1,
   },
   {
@@ -1266,14 +1266,14 @@ test("sh: quoting a backquote preserves comment continuation removal before inne
   assertOccurrenceCount(initialOutput, "comment\n", 1);
   assertNodeCount(initialOutput, "comment_text", 1);
   assertCstRange(initialOutput, "0:8-1:1", "comment");
-  assertCstRange(initialOutput, "0:8-1:1", "comment_text");
+  assertCstRange(initialOutput, "0:9-1:1", "comment_text");
   assertCstRange(initialOutput, "0:10-0:11", "line_continuation");
   const output = parseValidCst(quoted);
   assertOccurrenceCount(output, "name: cmd_name", 2);
   assertOccurrenceCount(output, "comment\n", 1);
   assertNodeCount(output, "comment_text", 1);
   assertCstRange(output, "0:9-1:1", "comment");
-  assertCstRange(output, "0:9-1:1", "comment_text");
+  assertCstRange(output, "0:10-1:1", "comment_text");
   assertCstRange(output, "0:11-0:12", "line_continuation");
   assertIncrementalEqualsFresh(
     unquoted,
@@ -3159,7 +3159,7 @@ test("sh: adjacent comment continuations retain raw prefixes across edits", () =
   assertNodeCount(carriedOutput, "comment_text", 1);
   assert.equal(continuationManifest(carriedOutput).length, 1);
   assertCstRange(carriedOutput, "0:10-2:5", "comment");
-  assertCstRange(carriedOutput, "0:10-2:5", "comment_text");
+  assertCstRange(carriedOutput, "0:11-2:5", "comment_text");
   assertCstRange(carriedOutput, "0:14-0:15", "line_continuation");
   const terminatedOutput = parseValidCst(terminated);
   assertOccurrenceCount(terminatedOutput, "name: cmd_name", 3);
@@ -3167,7 +3167,7 @@ test("sh: adjacent comment continuations retain raw prefixes across edits", () =
   assertNodeCount(terminatedOutput, "comment_text", 1);
   assert.equal(continuationManifest(terminatedOutput).length, 1);
   assertCstRange(terminatedOutput, "0:10-1:2", "comment");
-  assertCstRange(terminatedOutput, "0:10-1:2", "comment_text");
+  assertCstRange(terminatedOutput, "0:11-1:2", "comment_text");
   assertCstRange(terminatedOutput, "0:14-0:15", "line_continuation");
   assertCstRange(terminatedOutput, "2:0-2:5", "name: cmd_name");
   const continuedOutput = parseValidCst(continued);
@@ -3176,7 +3176,7 @@ test("sh: adjacent comment continuations retain raw prefixes across edits", () =
   assertNodeCount(continuedOutput, "comment_text", 1);
   assert.equal(continuationManifest(continuedOutput).length, 2);
   assertCstRange(continuedOutput, "0:10-2:5", "comment");
-  assertCstRange(continuedOutput, "0:10-2:5", "comment_text");
+  assertCstRange(continuedOutput, "0:11-2:5", "comment_text");
   assertCstRange(continuedOutput, "0:14-0:15", "line_continuation");
   assertCstRange(continuedOutput, "1:3-1:4", "line_continuation");
   assertIncrementalEqualsFresh(

@@ -188,7 +188,6 @@ printf ${x#[[:alpha:]]} ${y%[[.ch.]]} ${z%%[[=a=]]}
                           (pattern_bracket_source
                             (pattern_bracket_members_source
                               (pattern_collating_symbol_source
-                                (pattern_collating_symbol_character_source)
                                 (pattern_collating_symbol_character_source)))))))
                     (word
                       (parameter_expansion

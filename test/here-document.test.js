@@ -775,7 +775,7 @@ test("sh: heredoc read-time continuations retain comment structure after edits",
     assertOccurrenceCount(output, "comment\n", 1);
     assertNodeCount(output, "comment_text", 1);
     assertCstRange(output, `1:5-2:${tail.length}`, "comment");
-    assertCstRange(output, `1:5-2:${tail.length}`, "comment_text");
+    assertCstRange(output, `1:6-2:${tail.length}`, "comment_text");
     assertCstRange(output, "1:12-1:13", "line_continuation");
     assertCstRange(output, "4:0-5:0", "here_document_end");
     assertIncrementalEqualsFresh(

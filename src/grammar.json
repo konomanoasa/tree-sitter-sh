@@ -9851,13 +9851,49 @@
           "name": "_dollar_single_quote_escape_begin"
         },
         {
-          "type": "REPEAT1",
-          "content": {
-            "type": "SYMBOL",
-            "name": "_dollar_single_quote_escape_begin_piece"
-          }
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "REPEAT1",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_dollar_single_quote_escape_begin_piece"
+              }
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "escape_introducer"
+                },
+                {
+                  "type": "FIELD",
+                  "name": "argument",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "escape_argument"
+                  }
+                }
+              ]
+            }
+          ]
         }
       ]
+    },
+    "escape_introducer": {
+      "type": "REPEAT1",
+      "content": {
+        "type": "SYMBOL",
+        "name": "_escape_introducer_piece"
+      }
+    },
+    "escape_argument": {
+      "type": "REPEAT1",
+      "content": {
+        "type": "SYMBOL",
+        "name": "_dollar_single_quote_escape_begin_piece"
+      }
     },
     "_braced_parameter_start": {
       "type": "SEQ",
@@ -13995,10 +14031,6 @@
       }
     },
     "comment": {
-      "type": "SYMBOL",
-      "name": "comment_text"
-    },
-    "comment_text": {
       "type": "SEQ",
       "members": [
         {
@@ -14006,13 +14038,34 @@
           "name": "_comment_text_begin"
         },
         {
-          "type": "REPEAT1",
+          "type": "ALIAS",
           "content": {
             "type": "SYMBOL",
-            "name": "_comment_text_begin_piece"
-          }
+            "name": "_comment_marker"
+          },
+          "named": false,
+          "value": "#"
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "comment_text"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
         }
       ]
+    },
+    "comment_text": {
+      "type": "REPEAT1",
+      "content": {
+        "type": "SYMBOL",
+        "name": "_comment_text_begin_piece"
+      }
     },
     "_comment_line_end": {
       "type": "SEQ",
@@ -15134,6 +15187,10 @@
     },
     {
       "type": "SYMBOL",
+      "name": "_comment_marker"
+    },
+    {
+      "type": "SYMBOL",
       "name": "_comment_text_begin_piece"
     },
     {
@@ -15167,6 +15224,10 @@
     {
       "type": "SYMBOL",
       "name": "_pre_newline_blank_begin_piece"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_escape_introducer_piece"
     },
     {
       "type": "SYMBOL",

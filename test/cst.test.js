@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import Parser from "tree-sitter";
+import language from "tree-sitter-sh";
 import nodeTypes from "../src/node-types.json" with { type: "json" };
 import {
   assertCstDirectChildRange,
@@ -2286,4 +2288,33 @@ test("sh: parser resource bounds preserve complete roots and deterministic recov
       completionOnly,
     );
   });
+});
+
+test("a UTF-16 buffer boundary inside a character preserves one quoted text run", () => {
+  const parser = new Parser();
+  parser.setLanguage(language);
+  const source = 'echo "a😀b"\n';
+  const index = source.indexOf("😀");
+  const root = parser.parse(source, null, { bufferSize: index + 2 }).rootNode;
+  assert.equal(root.hasError, false, source);
+  assert.equal(root.descendantForIndex(index).text, "a😀b", source);
+});
+
+test("collating names stay whole between expansions while bracket members remain separate", () => {
+  const parser = new Parser();
+  parser.setLanguage(language);
+  const root = parser.parse(
+    `case x in [ch][[.ch.]][[=ch=]][[.ab\${x}cd.]]) :;; esac\n`,
+  ).rootNode;
+  assert.equal(root.hasError, false);
+  assert.deepEqual(
+    root
+      .descendantsOfType([
+        "pattern_bracket_character_source",
+        "pattern_collating_symbol_character_source",
+        "pattern_equivalence_class_character_source",
+      ])
+      .map((node) => node.text),
+    ["c", "h", "ch", "ch", "ab", "cd"],
+  );
 });

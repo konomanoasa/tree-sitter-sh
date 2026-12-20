@@ -156,7 +156,9 @@ Filename slashes invalidate crossing brackets and preserve later wildcards
                       (literal)
                       (pattern_star_source)
                       (dollar_single_quoted
-                        (dollar_single_quote_escape))
+                        (dollar_single_quote_escape
+                          (escape_introducer)
+                          (escape_argument)))
                       (literal)
                       (pattern_bracket_source
                         (pattern_bracket_members_source

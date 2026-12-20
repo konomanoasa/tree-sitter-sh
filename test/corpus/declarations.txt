@@ -1116,7 +1116,9 @@ $'\x65xport' X=~
                   (cmd_name
                     (word
                       (dollar_single_quoted
-                        (dollar_single_quote_escape)
+                        (dollar_single_quote_escape
+                          (escape_introducer)
+                          (escape_argument))
                         (dollar_single_quote_text))))
                   (cmd_suffix
                     (word
