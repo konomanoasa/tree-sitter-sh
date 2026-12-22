@@ -1,5 +1,5 @@
 NAME := tree-sitter-sh
-VERSION := 0.32.1
+VERSION := 0.33.0
 DESCRIPTION := Tree-sitter grammar for POSIX sh.
 HOMEPAGE_URL := https://github.com/konomanoasa/tree-sitter-sh
 
