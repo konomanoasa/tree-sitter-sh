@@ -234,6 +234,29 @@ test("lexical nodes expose only real one-byte continuation children", () => {
   assert.throws(() => assertCstSourceContract(output, "foo\\xbar"));
 });
 
+test("invalid UTF-8 triggers recovery at token boundaries and inside tokens", () => {
+  for (const [prefix, suffix] of [
+    ["", ""],
+    [": a", "b\n"],
+    [": 'a", "b'\n"],
+    [': "a', 'b"\n'],
+    [": \\", "\n"],
+    ["# a", "b\n"],
+    ["cat <<E\na", "b\nE\n"],
+  ]) {
+    const bytes = Buffer.concat([
+      Buffer.from(prefix),
+      Buffer.from([0xff]),
+      Buffer.from(suffix),
+    ]);
+    const result = runParse({
+      source: writeSource("invalid-utf8", bytes),
+      mode: "recovery",
+    });
+    assert.equal(result.status, 1, result.output);
+  }
+});
+
 test("source contracts use UTF-8 byte coordinates", () => {
   assertCstSourceContract(
     [
@@ -2288,6 +2311,23 @@ test("sh: parser resource bounds preserve complete roots and deterministic recov
       completionOnly,
     );
   });
+});
+
+test("isolated UTF-16 surrogates trigger recovery while U+FFFD is ordinary text", () => {
+  const parser = new Parser();
+  parser.setLanguage(language);
+  for (const [value, hasError] of [
+    ["\ud800", true],
+    ["\udfff", true],
+    ["\ufffd", false],
+  ]) {
+    const source = `echo "a${value}b"\n`;
+    assert.equal(
+      parser.parse(source).rootNode.hasError,
+      hasError,
+      JSON.stringify(source),
+    );
+  }
 });
 
 test("a UTF-16 buffer boundary inside a character preserves one quoted text run", () => {
