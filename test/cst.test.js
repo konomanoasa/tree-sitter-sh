@@ -413,6 +413,96 @@ test("sh: pattern bracket ranges require one start and one end", () => {
   }
 });
 
+test("sh: a field name finds a direct child of its owner and nothing below it", () => {
+  const parser = new Parser();
+  parser.setLanguage(language);
+  for (const { source, owners } of [
+    {
+      source: "{ a;\n}\n",
+      owners: {
+        compound_list: { terminator: ";\n", operator: null, linebreak: null },
+        separator: { operator: ";", linebreak: "\n" },
+      },
+    },
+    {
+      source: "{ a\n}\n",
+      owners: {
+        compound_list: { terminator: "\n", newlines: null },
+        separator: { newlines: "\n" },
+      },
+    },
+    {
+      source: "export a=b >f\n",
+      owners: {
+        simple_command: { suffix: " a=b >f", word: null, redirect: null },
+        cmd_suffix: { word: "a=b", redirect: ">f" },
+      },
+    },
+    {
+      source: "command a b\n",
+      owners: {
+        simple_command: { suffix: " a b", word: null },
+        cmd_suffix: { word: "a" },
+      },
+    },
+    {
+      source: "cat <<-E\n\tE\n",
+      owners: {
+        io_here: { end: "E", word: null },
+        here_end: { word: "E" },
+      },
+    },
+    {
+      source: "a <<E # c\nE\nb\n",
+      owners: {
+        newline_list: { comment: null, line_end: null, document: null },
+        here_document_sequence: {
+          comment: "# c",
+          line_end: "\n",
+          document: "E\n",
+        },
+      },
+    },
+    {
+      source: `: \${x#[]-a]}\n`,
+      owners: {
+        pattern_bracket_source: { members: "]-a", member: null },
+        pattern_bracket_members_source: {
+          member: "]-a",
+          start: null,
+          operator: null,
+          end: null,
+        },
+        pattern_bracket_range_source: { start: "]", operator: "-", end: "a" },
+      },
+    },
+    {
+      source: "case x in []-a]) :;; esac\n",
+      owners: {
+        pattern_bracket_members_source: {
+          member: "]-a",
+          start: null,
+          operator: null,
+          end: null,
+        },
+      },
+    },
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    for (const [type, fields] of Object.entries(owners)) {
+      const [owner] = root.descendantsOfType(type);
+      for (const [field, expected] of Object.entries(fields)) {
+        assert.equal(
+          owner.childForFieldName(field)?.text ?? null,
+          expected,
+          `${JSON.stringify(source)}: ${type}.${field}`,
+        );
+      }
+    }
+  }
+});
+
 test("sh: CST helpers preserve hierarchy across coordinate widths", () => {
   const caseContents = "case x in a) :;; b) :;& c) :; esac\n";
   for (const [name, contents, layout, rootRange, commandsRange] of [

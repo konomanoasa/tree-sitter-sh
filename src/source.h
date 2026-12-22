@@ -139,9 +139,7 @@ static inline bool source_cursor_init(
 ) {
   memset(cursor, 0, sizeof(*cursor));
   if (
-    count > (SOURCE_STATE_CAPACITY - 2) / 2 ||
-    count > SIZE_MAX / sizeof(*stages) ||
-    (count > 0 && stages == NULL)
+    count > (SOURCE_STATE_CAPACITY - 2) / 2 || (count > 0 && stages == NULL)
   ) {
     return false;
   }

@@ -4491,7 +4491,6 @@ static void test_source_context_growth_at_capacity_preserves_state(void) {
   clear_scanner(&scanner);
 }
 
-/* Empty recovery tokens require a scanner state change. */
 static void test_recovery_comment_boundary_opens_the_comment_context(void) {
   const struct {
     int32_t source[4];

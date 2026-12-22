@@ -337,15 +337,17 @@ const arithmeticSourceTokens = ($) => [
   $._arithmetic_source_operator,
 ];
 
-const separatorOperatorLayout = ($, operator) =>
-  seq(operator, optional(field("linebreak", $.linebreak)));
+const separatorOperatorLayout = ($, operator, linebreak = $.linebreak) =>
+  seq(operator, optional(field("linebreak", linebreak)));
 
-const newlineListElements = ($) => [
-  $.here_document_sequence,
+const newlineListElements = ($, sequence = $.here_document_sequence) => [
+  sequence,
   $._layout_newline,
   $._blank_line,
   $._comment_line,
 ];
+const newlineList = ($, sequence) =>
+  prec.right(repeat1(choice(...newlineListElements($, sequence))));
 const ledNewlineList = ($, lead) =>
   prec.right(seq(lead, repeat(choice(...newlineListElements($)))));
 
@@ -594,6 +596,55 @@ const caseClauseItems = ($) =>
     seq(field("items", $.case_list_ns), $._esac_keyword_source),
   );
 
+const caseItemHeader = ($, patterns) =>
+  seq(
+    field("patterns", patterns),
+    $._pattern_end,
+    optional($._horizontal_layout),
+    physical($, $._punct_right_parenthesis, ")"),
+  );
+
+const caseItem = ($, header) =>
+  seq(
+    header,
+    choice(
+      optional($._linebreak_layout),
+      prec.dynamic(10, field("body", $.compound_list)),
+    ),
+    seq($._case_item_end, optional($._horizontal_layout)),
+    field("terminator", choice($._dsemi, $._semi_and)),
+    optional($._linebreak_layout),
+  );
+
+const patternList = ($) => {
+  const alternative = seq(
+    $._case_pattern_start,
+    field("alternative", $.word),
+    $._case_pattern_end,
+  );
+  return prec.dynamic(
+    2,
+    seq(
+      optional(
+        seq(
+          physical($, $._punct_left_parenthesis, "("),
+          optional($._horizontal_layout),
+        ),
+      ),
+      alternative,
+      repeat(
+        seq(
+          $._pattern_continuation,
+          optional($._horizontal_layout),
+          physical($, $._punct_pipe, "|"),
+          optional($._horizontal_layout),
+          alternative,
+        ),
+      ),
+    ),
+  );
+};
+
 const conditionalThenHeader = ($, keyword) =>
   seq(
     keyword,
@@ -661,8 +712,8 @@ const namedCommand = ($, name, fieldName) =>
   choice(
     seq(field(fieldName, name), optional(field("suffix", $.cmd_suffix))),
     ...[
-      [$._declaration_command_name, $._declaration_suffix],
-      [$._forwarding_command_name, $._forwarding_suffix],
+      [$._declaration_command_name, $.declaration_suffix],
+      [$._forwarding_command_name, $.forwarding_suffix],
     ].map(([command, suffix]) =>
       seq(
         field(fieldName, alias(command, name)),
@@ -950,10 +1001,17 @@ export default grammar({
         physical($, $._punct_semicolon, ";"),
       ),
 
-    _operator_separator: ($) =>
+    operator_separator: ($) =>
       separatorOperatorLayout($, field("operator", $.separator_op)),
 
-    _newline_separator: ($) => field("newlines", $.newline_list),
+    term_operator_separator: ($) =>
+      separatorOperatorLayout(
+        $,
+        field("operator", $.separator_op),
+        alias($._term_linebreak, $.linebreak),
+      ),
+
+    newline_separator: ($) => field("newlines", $.newline_list),
 
     _separator_led_newline_separator: ($) =>
       field("newlines", alias($._separator_led_newline_list, $.newline_list)),
@@ -981,11 +1039,14 @@ export default grammar({
               ),
               seq(
                 optional($._horizontal_layout),
-                field("separator", alias($._operator_separator, $.separator)),
+                field(
+                  "separator",
+                  alias($.term_operator_separator, $.separator),
+                ),
               ),
               seq(
                 $._term_continuation,
-                field("separator", alias($._newline_separator, $.separator)),
+                field("separator", alias($.newline_separator, $.separator)),
               ),
               field(
                 "separator",
@@ -1008,9 +1069,9 @@ export default grammar({
           choice(
             seq(
               optional($._horizontal_layout),
-              field("terminator", alias($._operator_separator, $.separator)),
+              field("terminator", alias($.operator_separator, $.separator)),
             ),
-            field("terminator", alias($._newline_separator, $.separator)),
+            field("terminator", alias($.newline_separator, $.separator)),
           ),
         ),
       ),
@@ -1146,15 +1207,13 @@ export default grammar({
         seq(field("terminated", $.case_list), field("item", $.case_item_ns)),
       ),
 
-    case_list: ($) => repeat1(field("item", $.case_item)),
-
-    _case_item_header: ($) =>
+    case_list: ($) =>
       seq(
-        field("patterns", $.pattern_list),
-        $._pattern_end,
-        optional($._horizontal_layout),
-        physical($, $._punct_right_parenthesis, ")"),
+        field("item", $.case_item),
+        repeat(field("item", alias($.later_case_item, $.case_item))),
       ),
+
+    _case_item_header: ($) => caseItemHeader($, $.pattern_list),
 
     case_item_ns: ($) =>
       seq(
@@ -1168,48 +1227,18 @@ export default grammar({
         ),
       ),
 
-    case_item: ($) =>
-      seq(
-        $._case_item_header,
-        choice(
-          optional($._linebreak_layout),
-          prec.dynamic(10, field("body", $.compound_list)),
-        ),
-        seq($._case_item_end, optional($._horizontal_layout)),
-        field("terminator", choice($._dsemi, $._semi_and)),
-        optional($._linebreak_layout),
+    case_item: ($) => caseItem($, $._case_item_header),
+
+    later_case_item: ($) =>
+      caseItem(
+        $,
+        caseItemHeader($, alias($.later_pattern_list, $.pattern_list)),
       ),
 
-    pattern_list: ($) =>
-      prec.dynamic(
-        2,
-        seq(
-          optional(
-            seq(
-              physical($, $._punct_left_parenthesis, "("),
-              optional($._horizontal_layout),
-            ),
-          ),
-          seq(
-            $._case_pattern_start,
-            field("alternative", $.word),
-            $._case_pattern_end,
-          ),
-          repeat(
-            seq(
-              $._pattern_continuation,
-              optional($._horizontal_layout),
-              physical($, $._punct_pipe, "|"),
-              optional($._horizontal_layout),
-              seq(
-                $._case_pattern_start,
-                field("alternative", $.word),
-                $._case_pattern_end,
-              ),
-            ),
-          ),
-        ),
-      ),
+    pattern_list: ($) => patternList($),
+
+    later_pattern_list: ($) => patternList($),
+
     _dsemi: ($) => alias($._dsemi_lexeme, $.dsemi),
     _semi_and: ($) => alias($._semi_and_lexeme, $.semi_and),
     simple_command: ($) =>
@@ -1251,6 +1280,10 @@ export default grammar({
     _forwarding_word: ($) => seq($._forwarding_word_start, $._source_word),
 
     cmd_suffix: ($) => $._cmd_suffix,
+
+    declaration_suffix: ($) => $._declaration_suffix,
+
+    forwarding_suffix: ($) => $._forwarding_suffix,
 
     _cmd_suffix: ($) =>
       repeat1(
@@ -1340,12 +1373,11 @@ export default grammar({
         hereDocumentRedirect(
           $,
           alias($._dlessdash_operator_lexeme, $.dlessdash),
-          alias($._here_end_strip, $.here_end),
+          alias($.here_end_strip, $.here_end),
         ),
       ),
     here_end: ($) => field("word", alias($._here_end_word, $.word)),
-    _here_end_strip: ($) =>
-      field("word", alias($._here_end_strip_word, $.word)),
+    here_end_strip: ($) => field("word", alias($._here_end_strip_word, $.word)),
     _here_end_word: ($) => $.here_end_text,
     _here_end_strip_word: ($) => alias($._here_end_strip_text, $.here_end_text),
     here_end_text: ($) => lexical($, $._here_end_begin),
@@ -1372,7 +1404,7 @@ export default grammar({
         hereDocumentVariant($, $._here_document_prefix),
         hereDocumentVariant($, $._quoted_here_document_prefix),
       ),
-    _separator_here_document_sequence: ($) =>
+    separator_here_document_sequence: ($) =>
       hereDocumentSequence(
         $,
         alias($._separator_here_document, $.here_document),
@@ -1657,7 +1689,7 @@ export default grammar({
       patternBracketExpression(
         $,
         alias(
-          $._parameter_pattern_bracket_list,
+          $.parameter_pattern_bracket_list,
           $.pattern_bracket_members_source,
         ),
         $._parameter_pattern_bracket_open,
@@ -1683,15 +1715,15 @@ export default grammar({
       patternBracketList(
         $,
         $._pattern_bracket_member,
-        alias($._pattern_initial_bracket_range, $.pattern_bracket_range_source),
+        alias($.pattern_initial_bracket_range, $.pattern_bracket_range_source),
       ),
 
-    _parameter_pattern_bracket_list: ($) =>
+    parameter_pattern_bracket_list: ($) =>
       patternBracketList(
         $,
         $._parameter_pattern_bracket_member,
         alias(
-          $._parameter_pattern_initial_bracket_range,
+          $.parameter_pattern_initial_bracket_range,
           $.pattern_bracket_range_source,
         ),
       ),
@@ -1725,10 +1757,10 @@ export default grammar({
     _parameter_pattern_bracket_range: ($) =>
       patternBracketRange($, $._parameter_pattern_bracket_range_endpoint),
 
-    _pattern_initial_bracket_range: ($) =>
+    pattern_initial_bracket_range: ($) =>
       patternInitialBracketRange($, $._pattern_bracket_range_endpoint),
 
-    _parameter_pattern_initial_bracket_range: ($) =>
+    parameter_pattern_initial_bracket_range: ($) =>
       patternInitialBracketRange(
         $,
         $._parameter_pattern_bracket_range_endpoint,
@@ -2169,7 +2201,13 @@ export default grammar({
     _pattern_initial_right_bracket: ($) =>
       lexical($, $._pattern_initial_right_bracket_begin),
 
-    newline_list: ($) => prec.right(repeat1(choice(...newlineListElements($)))),
+    newline_list: ($) => newlineList($),
+
+    _term_newline_list: ($) =>
+      newlineList(
+        $,
+        alias($.separator_here_document_sequence, $.here_document_sequence),
+      ),
 
     _separator_led_newline_list: ($) =>
       ledNewlineList($, seq($._separator_newline, $._layout_newline)),
@@ -2177,10 +2215,11 @@ export default grammar({
     _here_document_led_newline_list: ($) =>
       ledNewlineList(
         $,
-        alias($._separator_here_document_sequence, $.here_document_sequence),
+        alias($.separator_here_document_sequence, $.here_document_sequence),
       ),
 
     linebreak: ($) => $.newline_list,
+    _term_linebreak: ($) => alias($._term_newline_list, $.newline_list),
 
     _linebreak_layout: ($) =>
       choice(

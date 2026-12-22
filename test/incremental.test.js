@@ -56,6 +56,28 @@ for (const { name, source, edit } of [
     source: "echo \\\n\\",
     edit: { byte: 8, deleteBytes: 0, insert: "x" },
   },
+  {
+    name: "a newline after a case clause whose last item has ten commands in its pattern and no terminator",
+    source:
+      "case x in a) b;; $(c0; c1; c2; c3; c4; c5; c6; c7; c8; c9)) d\nesac\n",
+    edit: { byte: 67, deleteBytes: 0, insert: "\n" },
+  },
+  {
+    name: "a case item before an only item that has ten commands in its pattern and no terminator",
+    source: "case x in\n$(c0; c1; c2; c3; c4; c5; c6; c7; c8; c9)) d\nesac\n",
+    edit: { byte: 10, deleteBytes: 0, insert: "a) b;;\n" },
+  },
+  {
+    name: "a command name before a semicolon whose here-document has ten commands in its body and ends a brace group",
+    source: "{\ncat <<E;\n$(c0; c1; c2; c3; c4; c5; c6; c7; c8; c9)\nE\n}\n",
+    edit: { byte: 2, deleteBytes: 3, insert: "tac" },
+  },
+  {
+    name: "a command after an ampersand whose here-document has ten commands in its body",
+    source:
+      "(\ncat <<E &\n$(c0; c1; c2; c3; c4; c5; c6; c7; c8; c9)\nE\nwait\n)\n",
+    edit: { byte: 56, deleteBytes: 5, insert: "" },
+  },
 ]) {
   test(`sh: ${name} matches fresh parsing in both directions`, () => {
     const initial = writeSource(name, source);
