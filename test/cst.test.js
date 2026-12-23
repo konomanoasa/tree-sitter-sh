@@ -761,8 +761,8 @@ const fixtures = [
     ],
   },
   {
-    name: "heredoc body and closing word",
-    marked: "cat <<EOF\nfoo§bar\nEO§F\n",
+    name: "heredoc body and nested closing word",
+    marked: "cat <<OUT\nfoo§bar\n$(cat <<'EOF'\nEO§F\n)\nOUT\n",
     expectedNodes: [
       { type: "here_document_text", spelling: "foobar" },
       { type: "here_document_end_text", spelling: "EOF", occurrence: 1 },
@@ -861,7 +861,7 @@ for (const [name, source] of [
     `: $((0x\${hex} + \${prefix}08 + \${name}123abc))\n`,
   ],
   ["backquote command", "echo `printf ab`\n"],
-  ["heredoc lines", `cat <<-END\n\tab\${value}cd\n\tEND\n`],
+  ["heredoc header and body", `cat <<-END\n\tab\${value}cd\n`],
 ]) {
   test(`continuations at every ${name} character boundary preserve logical syntax`, () => {
     const logical = writeSource(`${name}-all-boundaries-logical`, source);
@@ -1726,7 +1726,7 @@ for (const { name, source, expected, continuations } of [
     continuations: ["2:2-2:3", "6:6-6:7", "10:2-10:3"],
   },
   {
-    name: "terminator text excludes leading tabs and line continuations",
+    name: "a continuation after a stripped tab prevents termination at the last line",
     source: "\ncat <<-EOF\n\t\\\n\tEOF\n",
     expected: `(program leading: (linebreak (newline_list)) commands: (complete_commands
       command: (complete_command body: (list and_or: (and_or pipeline: (pipeline
@@ -1734,7 +1734,7 @@ for (const { name, source, expected, continuations } of [
       (cmd_name (word (literal))) suffix: (cmd_suffix redirect: (io_redirect body:
       (io_here operator: (dlessdash) end: (here_end word: (word (here_end_text)))))))))))))) trailing: (linebreak (newline_list
       (here_document_sequence line_end: (here_document_line_end) document:
-      (here_document end: (here_document_end (here_document_end_text)))))))`,
+      (here_document body: (here_document_body (here_document_text)))))))`,
     continuations: ["2:1-2:2"],
   },
   {

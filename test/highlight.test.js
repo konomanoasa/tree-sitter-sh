@@ -1323,14 +1323,15 @@ const finalCaptureCases = [
     ],
   },
   {
-    name: "tab-stripped here-document terminators retain continuation captures",
-    source: "cat <<-STRIPPED\n\t\\\nSTRIPPED\n",
+    name: "a continuation after a stripped tab leaves body text before the label",
+    source: "cat <<-STRIPPED\n\t\\\nSTRIPPED\nSTRIPPED\n",
     captures: [
       [0, 3, "function.call"],
       [4, 7, "operator"],
       [7, 15, "label"],
       [17, 19, "punctuation.special"],
-      [19, 27, "label"],
+      [19, 27, "string"],
+      [28, 36, "label"],
     ],
   },
   {
@@ -1595,16 +1596,16 @@ const finalCaptureCases = [
     ],
   },
   {
-    name: "continued heredoc closing words retain label captures around a slash leaf",
+    name: "a split delimiter retains body captures around the continuation",
     source: "cat <<EOF\nfoo\nEO\\\nF\n",
     captures: [
       [0, 3, "function.call"],
       [4, 6, "operator"],
       [6, 9, "label"],
       [10, 13, "string"],
-      [14, 16, "label"],
+      [14, 16, "string"],
       [16, 17, "punctuation.special"],
-      [18, 19, "label"],
+      [18, 19, "string"],
     ],
   },
 ];

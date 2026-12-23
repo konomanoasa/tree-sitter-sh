@@ -1079,6 +1079,7 @@ static bool stage_matches(
   return existing->kind == wanted->kind &&
     existing->disabled == wanted->disabled &&
     existing->quoted == wanted->quoted &&
+    existing->stripping_tabs == wanted->stripping_tabs &&
     existing->at_line_start == wanted->at_line_start;
 }
 
@@ -2083,9 +2084,44 @@ static bool logical_source_eof(const struct LogicalLexer *input) {
     input->native->lexer->eof(input->native->lexer);
 }
 
-static void here_document_boundary_advance(struct HereDocumentBoundary *bound) {
-  bound->at_line_start = bound->view.lexer.lookahead == '\n';
-  bound->view.lexer.advance(&bound->view.lexer, false);
+static bool match_here_document_line(
+  struct LogicalLexer *view,
+  const struct HereDocument *document
+) {
+  int64_t start = (int64_t)(view->consumed - view->base);
+  int64_t first = view->character.origin.start;
+  size_t offset = 0;
+  while (!lexer_at_input_end(&view->lexer) && view->lexer.lookahead != '\n') {
+    if (!match_here_document_delimiter_character(
+          document,
+          &offset,
+          view->lexer.lookahead
+        )) {
+      return false;
+    }
+    view->lexer.advance(&view->lexer, false);
+  }
+  if (
+    offset != document->delimiter_length ||
+    (view->lexer.lookahead != '\n' && !(offset > 0 && logical_source_eof(view)))
+  ) {
+    return false;
+  }
+
+  const struct SourceCursor *cursor = &view->cursor;
+  size_t tabs = cursor->stage_count - 1;
+  bool continued = false;
+  for (size_t index = cursor->removal_count; index > 0; index -= 1) {
+    const struct SourceRemoval *removal = &cursor->removals[index - 1];
+    if (removal->origin.start < start) break;
+    if (removal->stage == tabs - 1) {
+      if (removal->origin.start >= first) return false;
+      continued = true;
+    } else if (removal->stage == tabs && continued) {
+      return false;
+    }
+  }
+  return true;
 }
 
 static enum SourceResult here_document_boundary_read(
@@ -2099,34 +2135,15 @@ static enum SourceResult here_document_boundary_read(
     }
     if (bound->at_line_start) {
       size_t start = view->consumed;
-      size_t offset = 0;
-      bool matches = true;
-      while (
-        view->result == SOURCE_CHARACTER &&
-        view->lexer.lookahead != SOURCE_BACKQUOTE_BOUNDARY &&
-        view->lexer.lookahead != '\n' &&
-        matches
-      ) {
-        matches = match_here_document_delimiter_character(
-          &bound->document,
-          &offset,
-          view->lexer.lookahead
-        );
-        here_document_boundary_advance(bound);
-      }
-      if (view->result == SOURCE_FAILURE) {
-        return SOURCE_FAILURE;
-      }
-      if (
-        matches &&
-        offset == bound->document.delimiter_length &&
-        (view->lexer.lookahead == '\n' ||
-          (offset > 0 && logical_source_eof(view)))
-      ) {
+      if (match_here_document_line(view, &bound->document)) {
         bound->end = start;
         bound->matched = true;
         break;
       }
+      if (view->result == SOURCE_FAILURE) {
+        return SOURCE_FAILURE;
+      }
+      bound->at_line_start = false;
       if (position < view->consumed) {
         break;
       }
@@ -2137,7 +2154,8 @@ static enum SourceResult here_document_boundary_read(
     ) {
       break;
     }
-    here_document_boundary_advance(bound);
+    bound->at_line_start = view->lexer.lookahead == '\n';
+    view->lexer.advance(&view->lexer, false);
   }
   return bound->matched && position >= bound->end ? SOURCE_END
                                                   : SOURCE_CHARACTER;
@@ -2176,15 +2194,13 @@ static bool here_document_source_view(
     for (size_t index = scanner->context_count; index > 0; index -= 1) {
       const struct SourceContext *context = &scanner->contexts[index - 1];
       if (is_here_document_context(context->opener)) {
-        struct SourceStage local = source_stage(SOURCE_REMOVE_CONTINUATIONS);
-        local.disabled = true;
         return logical_fork(
           view,
           input,
           input->consumed,
           context->stage_count + 2,
-          &local,
-          1
+          NULL,
+          0
         );
       }
     }
@@ -2197,7 +2213,7 @@ static bool here_document_source_view(
     input->consumed,
     input->cursor.stage_count - 1,
     stages,
-    4
+    3
   );
 }
 
@@ -2291,7 +2307,6 @@ static enum HereDocumentLineKind read_here_document_line(
   const struct Scanner *scanner,
   TSLexer *lexer,
   const struct HereDocument *document,
-  struct ByteBuffer *source,
   struct CommandStart *start
 ) {
   struct LogicalLexer *input = lookahead_input(lexer);
@@ -2313,32 +2328,12 @@ static enum HereDocumentLineKind read_here_document_line(
     logical_clear(&view);
     return HERE_DOCUMENT_LINE_END_OF_INPUT;
   }
-  size_t delimiter_offset = 0;
-  bool matches = true;
-  bool terminated = false;
-  while (view.result == SOURCE_CHARACTER) {
-    int32_t character = view.lexer.lookahead;
-    if (character == SOURCE_BACKQUOTE_BOUNDARY) {
-      break;
-    }
-    if (character != '\n' && matches) {
-      matches = match_here_document_delimiter_character(
-        document,
-        &delimiter_offset,
-        character
-      );
-    }
-    if (!advance_source(&view.lexer, source)) {
-      input->native->failed = true;
-      logical_clear(&view);
-      return HERE_DOCUMENT_LINE_INVALID;
-    }
-    if (character == '\n') {
-      terminated = true;
-      break;
-    }
+  bool matches = match_here_document_line(&view, document);
+  while (!lexer_at_input_end(&view.lexer)) {
+    bool newline = view.lexer.lookahead == '\n';
+    view.lexer.advance(&view.lexer, false);
+    if (newline) break;
   }
-  terminated |= delimiter_offset > 0 && logical_source_eof(&view);
   size_t end = view.consumed;
   bool valid = view.result != SOURCE_FAILURE &&
     (start == NULL || here_document_line_start(input, end, start));
@@ -2350,7 +2345,7 @@ static enum HereDocumentLineKind read_here_document_line(
     input->native->failed = true;
     return HERE_DOCUMENT_LINE_INVALID;
   }
-  if (terminated && matches && delimiter_offset == document->delimiter_length) {
+  if (matches) {
     return HERE_DOCUMENT_LINE_DELIMITER;
   }
   if (
@@ -3164,7 +3159,7 @@ static enum TermContinuation probe_here_document_continuation(
   while (true) {
     struct CommandStart start;
     enum HereDocumentLineKind kind =
-      read_here_document_line(scanner, lexer, document, NULL, &start);
+      read_here_document_line(scanner, lexer, document, &start);
     switch (kind) {
       case HERE_DOCUMENT_LINE_LAYOUT:
         continue;
@@ -3924,7 +3919,7 @@ static enum ArithmeticValidation skip_embedded_here_document_bodies(
       kind != HERE_DOCUMENT_LINE_END_OF_INPUT &&
       kind != HERE_DOCUMENT_LINE_INVALID
     ) {
-      kind = read_here_document_line(scanner, lexer, document, NULL, NULL);
+      kind = read_here_document_line(scanner, lexer, document, NULL);
       if (kind == HERE_DOCUMENT_LINE_DELIMITER) {
         break;
       }

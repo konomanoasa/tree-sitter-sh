@@ -4625,7 +4625,7 @@ after
 3:5  - 4:0          "\n"
 
 ==================
-A leading tab before a continuation starts the here-document ending
+A continuation after a leading tab keeps the first delimiter in the body
 :cst
 ==================
 cat <<-E
@@ -4636,7 +4636,7 @@ E
 ---
 
 0:0 - 4:0   program
-0:0 - 3:1     commands: complete_commands
+0:0 - 0:8     commands: complete_commands
 0:0 - 0:8       command: complete_command
 0:0 - 0:8         body: list
 0:0 - 0:8           and_or: and_or
@@ -4654,27 +4654,17 @@ E
 0:7 - 0:8                           end: here_end
 0:7 - 0:8                             word: word
 0:7 - 0:8                               here_end_text `E`
-0:8 - 3:0       separator: newline_list
-0:8 - 3:0         here_document_sequence
+0:8 - 4:0     trailing: linebreak
+0:8 - 4:0       newline_list
+0:8 - 4:0         here_document_sequence
 0:8 - 1:0           line_end: here_document_line_end
 0:8 - 0:9             `\n`
-1:0 - 3:0           document: here_document
-1:0 - 3:0             end: here_document_end
-1:1 - 1:2               line_continuation `\\`
-2:0 - 2:1               here_document_end_text `E`
-3:0 - 3:1       command: complete_command
-3:0 - 3:1         body: list
-3:0 - 3:1           and_or: and_or
-3:0 - 3:1             pipeline: pipeline
-3:0 - 3:1               sequence: pipe_sequence
-3:0 - 3:1                 command: command
-3:0 - 3:1                   body: simple_command
-3:0 - 3:1                     name: cmd_name
-3:0 - 3:1                       word
-3:0 - 3:1                         literal `E`
-3:1 - 4:0     trailing: linebreak
-3:1 - 4:0       newline_list
-3:1 - 4:0         "\n"
+1:0 - 4:0           document: here_document
+1:1 - 1:2             line_continuation `\\`
+2:0 - 3:0             body: here_document_body
+2:0 - 2:1               here_document_text `E`
+3:0 - 4:0             end: here_document_end
+3:0 - 3:1               here_document_end_text `E`
 
 ==================
 Terminator literal leading tab
@@ -5191,7 +5181,7 @@ echo after
     (newline_list)))
 
 ==================
-A delimiter followed only by a line continuation ends at EOF
+A delimiter followed by a continuation at EOF remains body text
 ==================
 cat <<E
 x
@@ -5224,7 +5214,6 @@ E\
         (here_document_line_end)
         (here_document
           (here_document_body
+            (here_document_text)
             (here_document_text))
-          (here_document_end
-            (here_document_end_text)
-            (line_continuation)))))))
+          (line_continuation))))))

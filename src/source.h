@@ -40,6 +40,7 @@ struct SourceStage {
   bool disabled;
   bool quoted;
   bool at_line_start;
+  bool stripping_tabs;
   bool has_pending;
   struct SourceCharacter pending;
 };
@@ -250,7 +251,11 @@ static inline bool source_feed_stage(
   }
   struct SourceStage *stage = &cursor->stages[index];
   if (stage->kind == SOURCE_STRIP_LEADING_TABS) {
-    if (!stage->disabled && stage->at_line_start && character.value == '\t') {
+    stage->stripping_tabs = !stage->disabled &&
+      (stage->at_line_start || stage->stripping_tabs) &&
+      character.value == '\t';
+    stage->at_line_start = character.value == '\n';
+    if (stage->stripping_tabs) {
       return source_append_removal(
         cursor,
         SOURCE_REMOVED_TAB,
@@ -259,7 +264,6 @@ static inline bool source_feed_stage(
         index
       );
     }
-    stage->at_line_start = character.value == '\n';
     return source_feed_stage(cursor, index + 1, character);
   }
   if (stage->disabled) {
@@ -552,7 +556,8 @@ static inline bool source_snapshot_serialize(
     uint8_t flags = (stage->disabled ? 1 : 0) |
       (stage->quoted ? 2 : 0) |
       (stage->at_line_start ? 4 : 0) |
-      (stage->has_pending ? 8 : 0);
+      (stage->has_pending ? 8 : 0) |
+      (stage->stripping_tabs ? 16 : 0);
     if (
       stage->kind < SOURCE_REMOVE_CONTINUATIONS ||
       stage->kind > SOURCE_STRIP_LEADING_TABS ||
@@ -629,7 +634,7 @@ static inline bool source_snapshot_deserialize(
       !source_read_unsigned(data, length, &position, &kind) ||
       !source_read_unsigned(data, length, &position, &flags) ||
       kind > SOURCE_STRIP_LEADING_TABS ||
-      flags > 15
+      flags > 31
     ) {
       valid = false;
       break;
@@ -640,6 +645,16 @@ static inline bool source_snapshot_deserialize(
     stage->quoted = (flags & 2) != 0;
     stage->at_line_start = (flags & 4) != 0;
     stage->has_pending = (flags & 8) != 0;
+    stage->stripping_tabs = (flags & 16) != 0;
+    if (
+      stage->stripping_tabs &&
+      (stage->kind != SOURCE_STRIP_LEADING_TABS ||
+        stage->disabled ||
+        stage->at_line_start)
+    ) {
+      valid = false;
+      break;
+    }
     if (stage->has_pending) {
       int64_t *positions[] = {
         &stage->pending.origin.start,

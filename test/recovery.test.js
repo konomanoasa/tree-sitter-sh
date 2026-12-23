@@ -1396,7 +1396,7 @@ test("sh: here-document expansions require their closers and recover after repai
 });
 
 test("sh: here-document delimiters bound expansions before their later closers", () => {
-  for (const [name, prefix, delimiter, suffix] of [
+  for (const [name, prefix, delimiter, suffix, removed = "x"] of [
     ["parameter", "cat <<EOF\n${value:-\n", "EOF\n", "}\nEOF\nafter\n"],
     ["arithmetic", "cat <<EOF\n$((1 +\n", "EOF\n", "))\nEOF\nafter\n"],
     ["command", "cat <<EOF\n$(printf x\n", "EOF\n", ")\nEOF\nafter\n"],
@@ -1418,21 +1418,32 @@ test("sh: here-document delimiters bound expansions before their later closers",
     ],
     ["stripped-tabs", "cat <<-EOF\n${value:-\n", "\tEOF\n", "}\nEOF\nafter\n"],
     [
-      "continued-delimiter",
+      "leading-continuation",
       "cat <<EOF\n${value:-\n",
-      "E\\\nOF\n",
+      "\\\nEOF\n",
       "}\nEOF\nafter\n",
+    ],
+    [
+      "split-delimiter",
+      "cat <<EOF\n${value:-\nE",
+      "OF\n",
+      "}\nEOF\nafter\n",
+      "\\\n",
     ],
   ]) {
     const initial = writeSource(
       `bounded-document-${name}`,
-      `${prefix}x${delimiter}${suffix}`,
+      `${prefix}${removed}${delimiter}${suffix}`,
     );
     const broken = writeSource(
       `early-document-end-${name}`,
       `${prefix}${delimiter}${suffix}`,
     );
-    const remove = { byte: prefix.length, deleteBytes: 1, insert: "" };
+    const remove = {
+      byte: prefix.length,
+      deleteBytes: removed.length,
+      insert: "",
+    };
     for (const output of parseRecoveryAfterEdits(
       initial,
       broken,
@@ -1449,7 +1460,7 @@ test("sh: here-document delimiters bound expansions before their later closers",
       initial,
       `restore-${name}-body-line`,
       remove,
-      { byte: prefix.length, deleteBytes: 0, insert: "x" },
+      { byte: prefix.length, deleteBytes: 0, insert: removed },
     );
   }
 });

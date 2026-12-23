@@ -338,11 +338,10 @@ for (const { name, source, suffix, endingCount, initialEndings = 0 } of [
     endingCount: 1,
   },
   {
-    name: "continued delimiter",
+    name: "body ending in a continued delimiter",
     source: "cat <<E\nx\nE\\\n",
-    suffix: "\n",
+    suffix: "\nE\n",
     endingCount: 1,
-    initialEndings: 1,
   },
   {
     name: "body without newline",
@@ -909,62 +908,53 @@ test("sh: heredoc quote edits restore ancestor continuation and escape ownership
   );
 });
 
-test("sh: here-document terminator continuations and quote edits preserve ranges", () => {
-  const fixtures = [
-    {
-      name: "continued",
-      source: "cat <<EOF\nbody\n\\\nEOF\nafter\n",
-      end: "2:0-4:0",
-      text: ["3:0-3:3"],
-      continuations: ["2:0-2:1"],
-    },
-    {
-      name: "continued-after-text",
-      source: "cat <<EOF\nbody\nEOF\\\n\nafter\n",
-      end: "2:0-4:0",
-      text: ["2:0-2:3"],
-      continuations: ["2:3-2:4"],
-    },
-    {
-      name: "continued-stripped-tabs",
-      source: "cat <<-EOF\nbody\n\t\\\n\tEOF\nafter\n",
-      end: "2:0-4:0",
-      text: ["3:1-3:4"],
-      continuations: ["2:1-2:2"],
-    },
-    {
-      name: "repeated-continuations-and-stripped-tabs",
-      source: "cat <<-EOF\nbody\n\t\\\n\t\t\\\n\tEOF\nafter\n",
-      end: "2:0-5:0",
-      text: ["4:1-4:4"],
-      continuations: ["2:1-2:2", "3:2-3:3"],
-    },
-  ];
-  for (const fixture of fixtures) {
-    const source = writeSource(`terminator-${fixture.name}`, fixture.source);
-    const output = parseValidCst(source);
-    assertCstRange(output, fixture.end, "end: here_document_end");
-    assertOccurrenceCount(
-      output,
-      "here_document_end_text",
-      fixture.text.length,
-    );
-    for (const range of fixture.text) {
-      assertCstRange(output, range, "here_document_end_text");
+test("sh: only leading continuations preserve the first here-document terminator", () => {
+  const prefix = lines("cat <<-EOF", "body");
+  const initial = writeSource(
+    "terminator-with-tab",
+    prefix + lines("\tEOF", "EOF", "after"),
+  );
+  for (const [name, line, end, text] of [
+    ["before-tab", "\\\n\tEOF", "2:0-4:0", "3:1-3:4"],
+    ["after-tab", "\t\\\nEOF", "4:0-5:0", "4:0-4:3"],
+    ["after-E", "\tE\\\nOF", "4:0-5:0", "4:0-4:3"],
+    ["after-EO", "\tEO\\\nF", "4:0-5:0", "4:0-4:3"],
+    ["after-EOF", "\tEOF\\\n", "4:0-5:0", "4:0-4:3"],
+  ]) {
+    const source = writeSource(name, prefix + lines(line, "EOF", "after"));
+    const column = line.indexOf("\\");
+    const byte = prefix.length + column;
+    for (const output of assertIncrementalEqualsFresh(initial, source, name, {
+      byte,
+      deleteBytes: 0,
+      insert: "\\\n",
+    })) {
+      assertCstRange(output, end, "end: here_document_end");
+      assertNodeCount(output, "here_document_end_text", 1);
+      assertCstRange(output, text, "here_document_end_text");
     }
-    assert.deepEqual(
-      lineContinuationManifest(runQuery(source)),
-      fixture.continuations,
-    );
+    assert.deepEqual(lineContinuationManifest(runQuery(source)), [
+      `2:${column}-2:${column + 1}`,
+    ]);
+    for (const output of assertIncrementalEqualsFresh(
+      source,
+      initial,
+      `restore-${name}`,
+      { byte, deleteBytes: 2, insert: "" },
+    )) {
+      assertCstRange(output, "2:0-3:0", "end: here_document_end");
+    }
   }
+});
 
+test("sh: here-document terminator continuations and quote edits preserve ranges", () => {
   const initial = writeSource(
     "terminator-edit-initial",
     lines("cat <<EOF", "body", "EOF", "after"),
   );
   const continued = writeSource(
     "terminator-edit-continued",
-    fixtures[0].source,
+    lines("cat <<EOF", "body", "\\", "EOF", "after"),
   );
   assertIncrementalEqualsFresh(initial, continued, "continue-terminator", {
     byte: 15,

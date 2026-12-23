@@ -442,9 +442,10 @@ static void test_tab_stripping_follows_joined_line_starts(void) {
 
 static void test_every_raw_cut_restores_pending_source_without_rereading(void) {
   const int32_t input[] =
-    {'a', '\\', '\\', '\\', '\n', '\\', '\\', '\n', 0x1f642, '\\'};
+    {'\t', '\t', 'a', '\\', '\\', '\\', '\n', '\\', '\\', '\n', 0x1f642, '\\'};
   struct SourceStage stages[] = {
     source_stage(SOURCE_REMOVE_CONTINUATIONS),
+    source_stage(SOURCE_STRIP_LEADING_TABS),
     source_stage(SOURCE_BACKQUOTE_DECODE),
     source_stage(SOURCE_REMOVE_CONTINUATIONS),
     source_stage(SOURCE_BACKQUOTE_DECODE),
@@ -1156,7 +1157,6 @@ test_here_document_readers_distinguish_eof_from_substitution_boundaries(void) {
           NULL,
           &fixture.lookahead.lexer,
           &document,
-          NULL,
           &start
         ) == fixtures[index].kind
       );
@@ -1182,14 +1182,11 @@ static void test_here_document_readers_keep_the_owning_source_view(void) {
     enum HereDocumentLineKind kind;
     const char *first_word;
   } fixtures[] = {
-    {"E\\\nOF\nrest", "EOF", false, false, HERE_DOCUMENT_LINE_DELIMITER, ""},
+    {"E\\\nOF\nrest", "EOF", false, false, HERE_DOCUMENT_LINE_CONTENT, ""},
+    {"EOF\\\n", "EOF", false, false, HERE_DOCUMENT_LINE_CONTENT, ""},
     {"E\\\nOF\nrest", "EOF", true, false, HERE_DOCUMENT_LINE_CONTENT, ""},
-    {"\t\\\n\tEOF\nrest",
-      "EOF",
-      false,
-      true,
-      HERE_DOCUMENT_LINE_DELIMITER,
-      NULL},
+    {"\\\n\tEOF\nrest", "EOF", false, true, HERE_DOCUMENT_LINE_DELIMITER, ""},
+    {"\t\\\n\tEOF\nrest", "EOF", false, true, HERE_DOCUMENT_LINE_CONTENT, NULL},
     {"then\nrest", "END", true, false, HERE_DOCUMENT_LINE_CONTENT, "then"},
   };
   for (size_t index = 0; index < ARRAY_LENGTH(fixtures); index += 1) {
@@ -1208,7 +1205,6 @@ static void test_here_document_readers_keep_the_owning_source_view(void) {
         NULL,
         &fixture.lookahead.lexer,
         &document,
-        NULL,
         &start
       ) == fixtures[index].kind
     );
@@ -1247,7 +1243,6 @@ static void test_here_document_readers_keep_the_owning_source_view(void) {
       &scanner,
       &fixture.lookahead.lexer,
       &document,
-      NULL,
       &start
     ) == HERE_DOCUMENT_LINE_LAYOUT
   );
@@ -1405,7 +1400,7 @@ test_here_document_input_stops_before_nested_source_can_cross_its_end(void) {
     bool line_start;
   } cases[] = {
     {"before\nEND\n}\nEND\n", "before\n", 7, false, false, true},
-    {"before\n\tE\\\nND\n}\nEND\n", "before\n", 7, true, false, true},
+    {"before\n\tE\\\nND\n}\nEND\n", "before\nEND\n}\n", 16, true, false, true},
     {"before\\\nEND\nEND\n", "beforeEND\n", 12, false, false, true},
     {"before\nEND x\nEND\n", "before\nEND x\n", 13, false, false, true},
     {"before\nEND\nINNER\n", "before\n", 7, false, true, true},
@@ -2929,7 +2924,7 @@ static void test_byte_delimiter_matching(void) {
 
   const uint8_t joined[] = {'A', 'B'};
   const int32_t joined_line[] = {'A', '\\', '\n', 'B', '\n'};
-  assert(line_matches_document(
+  assert(!line_matches_document(
     joined,
     sizeof(joined),
     false,
