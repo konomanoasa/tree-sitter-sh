@@ -1,6 +1,6 @@
 [package]
 name = "tree-sitter-sh"
-version = "0.33.0"
+version = "0.34.0"
 description = "Tree-sitter grammar for POSIX sh."
 readme = "README.md"
 license = "MIT"
