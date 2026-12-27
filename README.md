@@ -2,9 +2,10 @@
 
 [![CI](https://github.com/konomanoasa/tree-sitter-sh/actions/workflows/ci.yaml/badge.svg)](https://github.com/konomanoasa/tree-sitter-sh/actions/workflows/ci.yaml)
 [![crates.io](https://img.shields.io/crates/v/tree-sitter-sh?color=ea7233)](https://crates.io/crates/tree-sitter-sh)
-[![Go](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fpkg.go.dev%2Fv1%2Fmodule%2Fgithub.com%2Fkonomanoasa%2Ftree-sitter-sh&query=%24.version&label=go&color=ea7233)](https://pkg.go.dev/github.com/konomanoasa/tree-sitter-sh/bindings/go)
 [![npm](https://img.shields.io/npm/v/tree-sitter-sh?color=ea7233)](https://www.npmjs.com/package/tree-sitter-sh)
+[![pkg.go.dev](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fpkg.go.dev%2Fv1%2Fmodule%2Fgithub.com%2Fkonomanoasa%2Ftree-sitter-sh&query=%24.version&label=pkg.go.dev&color=ea7233)](https://pkg.go.dev/github.com/konomanoasa/tree-sitter-sh/bindings/go)
 [![PyPI](https://img.shields.io/pypi/v/tree-sitter-sh?color=ea7233)](https://pypi.org/project/tree-sitter-sh/)
+[![Swift Package Index](https://img.shields.io/github/v/tag/konomanoasa/tree-sitter-sh?sort=semver&label=swift%20package%20index&color=ea7233)](https://swiftpackageindex.com/konomanoasa/tree-sitter-sh)
 
 [Tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for
 the POSIX.1-2024 Shell Command Language.
