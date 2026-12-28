@@ -24,23 +24,6 @@ CompileFlags:
 ---
 If:
   PathMatch:
-    - src/(arithmetic|input)\.h
-CompileFlags:
-  Add:
-    - -Wno-unused-function
-
----
-If:
-  PathMatch:
-    - src/scanner\.c
-    - bindings/go/.*scanner\.c
-CompileFlags:
-  Add:
-    - -ferror-limit=0
-
----
-If:
-  PathMatch:
     - bindings/node/.*\.cc
 CompileFlags:
   Add:

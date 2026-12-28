@@ -10,6 +10,8 @@
 [Tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for
 the POSIX.1-2024 Shell Command Language.
 
+This grammar was written from scratch.
+
 ## Installation
 
 ```sh
