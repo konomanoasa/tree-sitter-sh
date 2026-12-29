@@ -4,6 +4,7 @@ import {
   assertContains,
   assertCstRange,
   assertNodeCount,
+  assertNotContains,
   assertOccurrenceCount,
   continuationManifest,
   cstFingerprint,
@@ -1787,4 +1788,45 @@ test("sh: repairs restore parameter contexts and nested structures", () => {
     assertIncrementalEqualsFresh(damaged, initial, name, repair);
     assertIncrementalEqualsFresh(initial, initial, name, edit, repair);
   }
+});
+
+test("sh: an unterminated case in an embedded backquote does not capture later parentheses", () => {
+  for (const [name, inner] of [
+    ["subject", "case x"],
+    ["in", "case x in"],
+    ["pattern", "case x in y"],
+    ["body", "case x in y) :"],
+  ]) {
+    const substitution = `$(\`${inner}\`; (:))`;
+    const bracket = parseRecovery(
+      writeSource(`open-case-${name}-bracket`, `: [${substitution}]\n`),
+    );
+    assertOccurrenceCount(bracket, "pattern_bracket_source", 1);
+    assertOccurrenceCount(bracket, "command_substitution_body", 1);
+    assertOccurrenceCount(bracket, "subshell", 1);
+
+    const fallback = parseRecovery(
+      writeSource(
+        `open-case-${name}-fallback`,
+        `: $((: ${substitution}); :)\n`,
+      ),
+    );
+    assertNotContains(fallback, "arithmetic_expansion");
+    assertOccurrenceCount(fallback, "command_substitution_body", 2);
+    assertOccurrenceCount(fallback, "subshell", 2);
+  }
+});
+
+test("sh: long unterminated quotes parse through EOF with native recovery", () => {
+  const quoteContentBytes = 80_000;
+  const source = writeSource(
+    "long-unterminated-quote",
+    `printf "${"x".repeat(quoteContentBytes)}`,
+  );
+  const result = runParse({
+    source,
+    mode: "recovery",
+    description: "long unterminated quote",
+  });
+  assert.equal(hasRecovery(result.output), true);
 });

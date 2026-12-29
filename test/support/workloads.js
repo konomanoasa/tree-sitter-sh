@@ -104,19 +104,16 @@ export function* editingWorkloads() {
   };
   const argumentCount = 1200;
   const arguments_ = " x=~/bin:$PATH".repeat(argumentCount);
-  for (const [name, prefix, edit] of [
-    [
-      "declaration-name",
-      "export",
-      { byte: 0, deleteBytes: 6, insert: "printf" },
-    ],
-    [
-      "command-option",
-      "command export",
-      { byte: 8, deleteBytes: 0, insert: "-- " },
-    ],
-  ])
-    yield { name, source: `${prefix}${arguments_}\n`, edit };
+  yield {
+    name: "declaration-name",
+    source: `export${arguments_}\n`,
+    edit: { byte: 0, deleteBytes: 6, insert: "printf" },
+  };
+  yield {
+    name: "command-option",
+    source: `command export${arguments_}\n`,
+    edit: { byte: 8, deleteBytes: 0, insert: "-- " },
+  };
   for (const leaf of ["1", `\${x:-1}`]) {
     for (const depth of arithmeticDepths) {
       const prefix = `echo ${"$((".repeat(depth)}`;
@@ -173,5 +170,37 @@ export function* editingWorkloads() {
         ],
       };
     }
+  }
+}
+
+export function* performanceCases(applyEdits) {
+  const scaleFactors = [1, 2, 4];
+  for (const { name, units, source } of scalingWorkloads()) {
+    yield {
+      name,
+      inputs: scaleFactors.map((factor) => ({
+        fresh: { source: source(units * factor) },
+      })),
+    };
+  }
+  for (const { name, source, edit, recovery } of editingWorkloads()) {
+    const edited = applyEdits(source, [edit]);
+    const statuses = recovery ? [0, 1] : [0];
+    const input = {
+      fresh: { source: edited, statuses },
+      incremental: { source, edits: [edit], statuses },
+    };
+    if (recovery) {
+      const { byte, deleteBytes, insert } = edit;
+      const repair = {
+        byte,
+        deleteBytes: Buffer.byteLength(insert),
+        insert: Buffer.from(source)
+          .subarray(byte, byte + deleteBytes)
+          .toString(),
+      };
+      input.repair = { source: edited, edits: [repair] };
+    }
+    yield { name, inputs: [input] };
   }
 }

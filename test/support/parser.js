@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { after, before } from "node:test";
-import { createTreeSitter, grammars, root } from "../../scripts/tree-sitter.js";
+import Parser from "tree-sitter";
+import { buildParser, createTreeSitter } from "../../scripts/tree-sitter.js";
 import {
   assertCstOutputsEqual,
   assertCstSourceContract,
@@ -13,45 +14,13 @@ import {
   sourcePoint,
 } from "./cst.js";
 
-const grammarName = grammars[0].name;
+export function createParser(language) {
+  const parser = new Parser();
+  parser.setLanguage(language);
+  return parser;
+}
 
-const contractsQuerySource = `(line_continuation) @line.continuation
-
-(function_definition
-  name: (fname) @function)
-`;
-
-const parseTimeoutMicros = 10_000_000;
-const parserProcessTimeoutMs = 60_000;
-
-let contractsQuery;
-let runtimeDirectory;
-let treeSitter;
-let parserLibrary;
-let sourceSequence = 0;
-
-before(() => {
-  treeSitter = createTreeSitter();
-  runtimeDirectory = treeSitter.directory;
-  contractsQuery = path.join(runtimeDirectory, "contracts.scm");
-  fs.writeFileSync(contractsQuery, contractsQuerySource);
-  parserLibrary = path.join(
-    runtimeDirectory,
-    process.platform === "win32" ? "parser.dll" : "parser",
-  );
-  runParserCommand([
-    "build",
-    "--output",
-    parserLibrary,
-    path.join(root, grammars[0].path),
-  ]);
-});
-
-after(() => {
-  treeSitter?.close();
-});
-
-function applyEdits(source, edits) {
+export function applyEdits(source, edits) {
   let bytes = Buffer.from(source);
   for (const edit of edits) {
     const { byte, deleteBytes, insert } = edit;
@@ -82,78 +51,86 @@ function formatEdit({ byte, deleteBytes, insert }) {
   return `${byte} ${deleteBytes} ${insert}`;
 }
 
-function runParserCommand(
-  arguments_,
-  allowedStatuses = [0],
-  processTimeoutMs = parserProcessTimeoutMs,
-) {
-  const result = treeSitter.run(arguments_, {
-    timeout: processTimeoutMs,
+let runner;
+let library;
+let contractsQuery;
+
+before(() => {
+  runner = createTreeSitter();
+  library = buildParser(runner);
+  contractsQuery = join(runner.directory, "contracts.scm");
+  writeFileSync(
+    contractsQuery,
+    "(line_continuation) @line.continuation\n\n(function_definition\n  name: (fname) @function)\n",
+  );
+});
+after(() => runner?.close());
+
+const commandTimeoutMs = 60_000;
+
+function runParserCommand(args, options = {}) {
+  const result = runner.run(args, {
+    timeout: commandTimeoutMs,
+    ...options,
   });
   assert.ifError(result.error);
+  assert.equal(result.signal, null);
   assert.ok(
-    allowedStatuses.includes(result.status),
-    result.stdout + result.stderr,
+    result.status === 0 || result.status === 1,
+    (result.stdout ?? "") + result.stderr,
   );
   return result;
 }
 
-function lines(...sourceLines) {
+export function lines(...sourceLines) {
   return `${sourceLines.join("\n")}\n`;
 }
 
-function writeSource(name, contents) {
+let sourceSequence = 0;
+
+export function writeSource(name, contents) {
   sourceSequence += 1;
-  const sourcePath = path.join(
-    runtimeDirectory,
+  const sourcePath = join(
+    runner.directory,
     `${sourceSequence}-${name.replace(/[^A-Za-z0-9_.-]/g, "-")}.sh`,
   );
-  fs.writeFileSync(sourcePath, contents);
+  writeFileSync(sourcePath, contents);
   return sourcePath;
 }
 
-function runParse(options) {
+const parseTimeoutMicros = 10_000_000;
+
+export function runParse(options) {
   const {
-    debug = false,
-    description,
-    edits = [],
-    format = "cst",
-    mode = "valid",
     source,
+    description = basename(source),
+    edits = [],
+    mode = "valid",
     expectedSource = source,
+    debug = false,
+    format = "cst",
     timeoutMicros = parseTimeoutMicros,
     completionOnly = false,
-    processTimeoutMs = parserProcessTimeoutMs,
+    processTimeoutMs = commandTimeoutMs,
   } = options;
-  const arguments_ = [
-    "parse",
-    "--lib-path",
-    parserLibrary,
-    "--lang-name",
-    grammarName,
-  ];
-  if (debug) {
-    arguments_.push("-d");
-  }
-  if (format === "cst") {
-    arguments_.push("--cst");
-  } else if (format === "summary") {
-    arguments_.push("--quiet", "--json-summary");
-  } else {
+  const args = ["parse", "--lib-path", library, "--lang-name", "sh"];
+  if (debug) args.push("-d");
+  if (format === "cst") args.push("--cst");
+  else if (format === "summary") args.push("--quiet", "--json-summary");
+  else
     assert.equal(format, "tree", `${description}: unknown parse output format`);
-  }
-  if (!completionOnly) arguments_.push("--timeout", String(timeoutMicros));
-  if (edits.length > 0) {
-    arguments_.push("--edits", ...edits.map(formatEdit));
-  }
-  arguments_.push("--", source);
-
-  const result = runParserCommand(arguments_, [0, 1], processTimeoutMs);
+  if (!completionOnly) args.push("--timeout", String(timeoutMicros));
+  if (edits.length > 0) args.push("--edits", ...edits.map(formatEdit));
+  args.push("--", source);
+  const result = runParserCommand(args, { timeout: processTimeoutMs });
   const output = result.stdout;
   assert.ok(
     output.length > 0,
     `${description}: parser produced no ${format} output`,
   );
+  const isCst = format === "cst";
+  const rootType = isCst ? parseCst(output)[0]?.content : undefined;
+  const recovery = isCst && hasRecovery(output);
 
   if (mode === "valid") {
     assert.equal(
@@ -161,41 +138,41 @@ function runParse(options) {
       0,
       `${description}: expected a valid parse\n${output}`,
     );
+    if (format === "tree")
+      assert.doesNotMatch(output, /\((ERROR|MISSING)[ \t]/);
+    else if (format === "summary")
+      assert.equal(
+        JSON.parse(output).parse_summaries[0].successful,
+        true,
+        output,
+      );
+    else {
+      assert.equal(
+        rootType,
+        "program",
+        `${description}: missing program root\n${output}`,
+      );
+      assert.equal(
+        recovery,
+        false,
+        `${description}: unexpected recovery\n${output}`,
+      );
+    }
   } else if (mode === "resource") {
     assert.equal(
       format,
       "cst",
       `${description}: resource checks require CST output`,
     );
-    const root = parseCst(output)[0]?.content;
     assert.ok(
-      root === "program" || root === "ERROR",
-      `${description}: resource-bounded parse has no complete program or ERROR root\n${output}`,
+      rootType === "program" || rootType === "ERROR",
+      `${description}: resource-bounded parse has no program or ERROR root\n${output}`,
     );
   } else {
     assert.equal(mode, "recovery", `${description}: unknown parse mode`);
   }
-  if (format === "cst" && mode === "valid") {
-    assert.equal(
-      parseCst(output)[0]?.content,
-      "program",
-      `${description}: parser produced no complete program root\n${output}`,
-    );
-  }
 
-  if (mode === "valid") {
-    if (format === "cst") assert.equal(hasRecovery(output), false, output);
-    else if (format === "tree")
-      assert.doesNotMatch(output, /\((ERROR|MISSING)[ \t]/);
-    else
-      assert.equal(
-        JSON.parse(output).parse_summaries[0].successful,
-        true,
-        output,
-      );
-  }
-
-  const expectedBytes = fs.readFileSync(expectedSource);
+  const expectedBytes = readFileSync(expectedSource);
   const expectedEnd = sourcePoint(expectedBytes, expectedBytes.length);
   const actualEnd = rootEndPoint(format, output);
   assert.notEqual(
@@ -208,49 +185,49 @@ function runParse(options) {
     expectedEnd,
     `${description}: parser stopped at ${actualEnd} before source EOF ${expectedEnd}`,
   );
-  if (format === "cst" && mode === "valid") {
-    assertCstSourceContract(output, expectedBytes);
-  }
+  if (isCst && mode === "valid") assertCstSourceContract(output, expectedBytes);
   return {
     debugOutput: result.stderr,
     output,
     status: result.status,
-    recovery: format === "cst" && hasRecovery(output),
+    recovery,
   };
 }
 
-function runQuery(source, queryPath = contractsQuery) {
-  return runParserCommand([
+export function runQuery(source, queryPath = contractsQuery) {
+  const result = runParserCommand([
     "query",
     "--lib-path",
-    parserLibrary,
+    library,
     "--lang-name",
-    grammarName,
+    "sh",
     "--captures",
     queryPath,
     "--",
     source,
-  ]).stdout;
+  ]);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  return result.stdout;
 }
 
-function assertValid(
+export function assertValid(
   source,
-  description = path.basename(source),
+  description = basename(source),
   options = {},
 ) {
   return runParse({ ...options, description, format: "summary", source });
 }
 
-function parseValidCst(source, description = path.basename(source)) {
-  return runParse({ description, source }).output;
-}
-
-function parseRecovery(source, description = path.basename(source)) {
+export function parseRecovery(source, description = basename(source)) {
   return runParse({ description, format: "tree", mode: "recovery", source })
     .output;
 }
 
-function assertRepeatedColdParse(mode, source, name, options = {}) {
+export function parseValidCst(source, description = basename(source)) {
+  return runParse({ description, source }).output;
+}
+
+export function assertRepeatedColdParse(mode, source, name, options = {}) {
   const first = runParse({
     description: `${name} first cold parse`,
     mode,
@@ -266,23 +243,27 @@ function assertRepeatedColdParse(mode, source, name, options = {}) {
   assertFreshOutputsEqual(name, first, second);
 }
 
-function compareIncrementalAndFresh(
+function assertEditHistory(initialSource, finalSource, name, edits) {
+  assert.ok(
+    edits.length > 0,
+    `${name}: incremental parse requires an edit history`,
+  );
+  assert.ok(
+    applyEdits(readFileSync(initialSource), edits).equals(
+      readFileSync(finalSource),
+    ),
+    `${name}: edit sequence does not produce the final source`,
+  );
+}
+
+export function compareIncrementalAndFresh(
   { debug = false, mode = "valid" },
   initialSource,
   finalSource,
   name,
   ...edits
 ) {
-  assert.ok(
-    edits.length > 0,
-    `${name}: incremental parse requires an edit history`,
-  );
-  assert.ok(
-    applyEdits(fs.readFileSync(initialSource), edits).equals(
-      fs.readFileSync(finalSource),
-    ),
-    `${name}: edit sequence does not produce the final source`,
-  );
+  assertEditHistory(initialSource, finalSource, name, edits);
   const incremental = runParse({
     debug,
     description: `${name} incremental`,
@@ -306,7 +287,7 @@ function compareIncrementalAndFresh(
   return [incremental, fresh];
 }
 
-function assertIncrementalEqualsFresh(
+export function assertIncrementalEqualsFresh(
   initialSource,
   finalSource,
   name,
@@ -321,7 +302,12 @@ function assertIncrementalEqualsFresh(
   ).map(({ output }) => output);
 }
 
-function parseRecoveryAfterEdits(initialSource, finalSource, name, ...edits) {
+export function parseRecoveryAfterEdits(
+  initialSource,
+  finalSource,
+  name,
+  ...edits
+) {
   return compareIncrementalAndFresh(
     { mode: "recovery" },
     initialSource,
@@ -330,21 +316,3 @@ function parseRecoveryAfterEdits(initialSource, finalSource, name, ...edits) {
     ...edits,
   ).map(({ output }) => output);
 }
-
-export {
-  applyEdits,
-  assertIncrementalEqualsFresh,
-  assertRepeatedColdParse,
-  assertValid,
-  compareIncrementalAndFresh,
-  formatEdit,
-  lines,
-  parseRecovery,
-  parseRecoveryAfterEdits,
-  parserLibrary,
-  parseValidCst,
-  runParse,
-  runParserCommand,
-  runQuery,
-  writeSource,
-};

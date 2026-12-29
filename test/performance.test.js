@@ -1,131 +1,158 @@
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
-import { grammars } from "../scripts/tree-sitter.js";
 import {
-  applyEdits,
-  formatEdit,
-  parserLibrary,
-  runParserCommand,
-  writeSource,
-} from "./support/parser.js";
-import { editingWorkloads, scalingWorkloads } from "./support/workloads.js";
+  buildParser,
+  createTreeSitter,
+  grammars,
+} from "../scripts/tree-sitter.js";
+import { performanceCases } from "./support/workloads.js";
 
-function incrementalParseArguments(source, edit, ...extra) {
-  return [
-    "parse",
-    "--lib-path",
-    parserLibrary,
-    "--lang-name",
-    grammars[0].name,
-    "--edits",
-    formatEdit(edit),
-    ...extra,
-    "--",
-    source,
-  ];
-}
-
-const measurementSamples = 3;
 const warmupSamples = 1;
-const scalingInputMultipliers = [1, 2, 4];
+const measurementSamples = 3;
+const parseTimeoutMs = 60_000;
 const maximumDurationMultiplier = 8;
 const scalingSlackMs = 100;
+const sizes = [256, 512, 1024];
+const workloads = [
+  {
+    languages: ["sh"],
+    unit: "echo aaaa\n",
+    focus: "alpha() { echo beta; }\n",
+    local: ["b", "c"],
+    structure: ["}", ""],
+  },
+];
 
-function medianDuration(samples) {
-  const sorted = [...samples].sort((left, right) => left - right);
-  return sorted[(sorted.length - 1) >> 1];
+function createTimer(runner, grammar) {
+  const library = buildParser(runner);
+  const path = join(runner.directory, "input");
+  const command = [
+    "parse",
+    "--lib-path",
+    library,
+    "--lang-name",
+    grammar.name,
+    "--encoding",
+    "utf8",
+    "--quiet",
+    "--time",
+  ];
+  return (operation, { source, edits = [], statuses = [0] }) => {
+    writeFileSync(path, source);
+    const args = [...command];
+    if (edits.length)
+      args.push(
+        "--edits",
+        ...edits.map(
+          ({ byte, deleteBytes, insert }) => `${byte} ${deleteBytes} ${insert}`,
+        ),
+      );
+    args.push("--", path);
+    const timing = edits.length
+      ? /\bEdit: +([0-9.]+) ms/
+      : /\bParse: +([0-9.]+) ms/;
+    const description = `${operation}, ${Buffer.byteLength(source)} bytes`;
+    const samples = [];
+    for (let run = 0; run < warmupSamples + measurementSamples; run++) {
+      const result = runner.run(args, { timeout: parseTimeoutMs });
+      assert.ifError(result.error);
+      const output = `${description}\n${result.stdout}${result.stderr}`;
+      assert.equal(result.signal, null, output);
+      assert.ok(statuses.includes(result.status), output);
+      const ms = Number(result.stdout.match(timing)?.[1]);
+      assert.ok(Number.isFinite(ms) && ms >= 0, output);
+      if (run >= warmupSamples) samples.push(ms);
+    }
+    return samples.sort((a, b) => a - b)[Math.floor(samples.length / 2)];
+  };
 }
 
-function readDuration(stdout, label, description) {
-  const value = Number(
-    stdout.match(new RegExp(`${label}:[ ]+([0-9.]+) ms`))?.[1],
-  );
-  assert.ok(
-    Number.isFinite(value),
-    `${description}: ${label} timing is unreadable\n${stdout}`,
-  );
-  return value;
-}
-
-function medianOperationDuration(arguments_, label, description, mode) {
-  const samples = [];
-  for (let run = 0; run < measurementSamples + warmupSamples; run += 1) {
-    const result = runParserCommand(
-      arguments_,
-      mode === "recovery" ? [0, 1] : [0],
+function applyEdits(source, edits) {
+  let bytes = Buffer.from(source);
+  for (const { byte, deleteBytes, insert } of edits) {
+    assert.ok(
+      byte >= 0 && deleteBytes >= 0 && byte + deleteBytes <= bytes.length,
     );
-    samples.push(readDuration(result.stdout, label, description));
+    bytes = Buffer.concat([
+      bytes.subarray(0, byte),
+      Buffer.from(insert),
+      bytes.subarray(byte + deleteBytes),
+    ]);
   }
-  return medianDuration(samples.slice(warmupSamples));
+  return bytes;
 }
 
-function medianFreshParseDuration(source, description, mode = "valid") {
-  return medianOperationDuration(
-    [
-      "parse",
-      "--lib-path",
-      parserLibrary,
-      "--lang-name",
-      grammars[0].name,
-      "--time",
-      "--quiet",
-      "--",
-      source,
-    ],
-    "Parse",
-    description,
-    mode,
-  );
-}
-
-function medianIncrementalParseDuration(
-  source,
-  edit,
-  description,
-  mode = "valid",
+function operations(
+  size,
+  { unit, prefix = "", focus, suffix = "", local, structure },
 ) {
-  return medianOperationDuration(
-    incrementalParseArguments(source, edit, "--time", "--quiet"),
-    "Edit",
-    description,
-    mode,
-  );
+  const side = unit.repeat(size / 2);
+  const before = prefix + side;
+  const after = side + suffix;
+  const source = before + focus + after;
+  function edit([remove, insert]) {
+    const index = focus.indexOf(remove);
+    assert.ok(index >= 0, remove);
+    return {
+      byte: Buffer.byteLength(before + focus.slice(0, index)),
+      deleteBytes: Buffer.byteLength(remove),
+      insert,
+    };
+  }
+
+  const change = edit(structure);
+  const [remove, insert] = structure;
+  const changed = before + focus.replace(remove, () => insert) + after;
+  const repair = {
+    byte: change.byte,
+    deleteBytes: Buffer.byteLength(insert),
+    insert: remove,
+  };
+  return {
+    fresh: { source },
+    local: { source, edits: [edit(local)] },
+    structure: { source, edits: [change], statuses: [0, 1] },
+    repair: { source: changed, edits: [repair] },
+  };
 }
 
-for (const { name, units, source } of scalingWorkloads()) {
-  test(`sh: ${name} stays within the growth budget`, (context) => {
-    const durations = scalingInputMultipliers.map((factor) =>
-      medianFreshParseDuration(
-        writeSource(`${name}-${factor}`, source(units * factor)),
-        name,
-      ),
-    );
-    context.diagnostic(`${name}: ${durations.join(" / ")}ms`);
-    for (const duration of durations.slice(1)) {
+function measure(context, time, inputs) {
+  const baseline = new Map();
+  for (const input of inputs) {
+    const bytes = Buffer.byteLength(input.fresh.source);
+    const result = { bytes };
+    for (const [operation, sample] of Object.entries(input)) {
+      const ms = time(operation, sample);
+      result[`${operation}Ms`] = ms;
+      if (!baseline.has(operation)) baseline.set(operation, ms);
+      const limit =
+        baseline.get(operation) * maximumDurationMultiplier + scalingSlackMs;
       assert.ok(
-        duration <= durations[0] * maximumDurationMultiplier + scalingSlackMs,
-        name,
+        ms <= limit,
+        `${operation}, ${bytes} bytes: ${ms}ms exceeds ${limit}ms`,
       );
     }
-  });
+    context.diagnostic(JSON.stringify(result));
+  }
 }
-for (const { name, source: contents, edit, recovery } of editingWorkloads()) {
-  test(`sh: editing timings for ${name}`, (context) => {
-    const source = writeSource(`${name}-initial`, contents);
-    const final = writeSource(
-      `${name}-edited`,
-      applyEdits(Buffer.from(contents), [edit]),
+
+for (const grammar of grammars) {
+  test(`${grammar.name}: fresh parsing, local edits, structural changes and repairs as input grows`, async (context) => {
+    using runner = createTreeSitter();
+    const time = createTimer(runner, grammar);
+    const workload = workloads.find(({ languages }) =>
+      languages.includes(grammar.name),
     );
-    const mode = recovery ? "recovery" : "valid";
-    const incremental = medianIncrementalParseDuration(
-      source,
-      edit,
-      name,
-      mode,
+    assert.ok(workload, grammar.name);
+    measure(
+      context,
+      time,
+      sizes.map((size) => operations(size, workload)),
     );
-    const fresh = medianFreshParseDuration(final, name, mode);
-    context.diagnostic(
-      `${name}: incremental ${incremental}ms, fresh ${fresh}ms`,
-    );
+    for (const { name, inputs } of performanceCases(applyEdits)) {
+      await context.test(name, (subtest) => measure(subtest, time, inputs));
+    }
   });
 }
