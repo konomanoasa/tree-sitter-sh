@@ -5705,7 +5705,9 @@ dynamic_arithmetic_build_graph(struct DynamicArithmeticGraph *graph) {
     ) {
       return false;
     }
-    memset(graph->visited, 0, (graph->length + 1) * sizeof(*graph->visited));
+    for (size_t index = 0; index < graph->pending_count; index += 1) {
+      graph->visited[graph->pending[index].position] = 0;
+    }
     graph->pending_count = 0;
     graph->endpoint_count = 0;
     if (!dynamic_arithmetic_enqueue(graph, position, DYNAMIC_LEX_START)) {
