@@ -744,7 +744,7 @@ static bool is_horizontal_blank(int32_t character) {
 static bool is_one_of(int32_t character, const char *set) {
   return character > 0 &&
     character < 128 &&
-    strchr(set, (int)character) != NULL;
+    memchr(set, character, strlen(set)) != NULL;
 }
 
 static bool is_special_parameter_character(int32_t character) {
