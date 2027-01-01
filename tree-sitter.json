@@ -18,7 +18,7 @@
     }
   ],
   "metadata": {
-    "version": "0.34.2",
+    "version": "0.34.3",
     "description": "Tree-sitter grammar for POSIX sh.",
     "license": "MIT",
     "links": {

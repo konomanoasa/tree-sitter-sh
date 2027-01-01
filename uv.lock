@@ -637,7 +637,7 @@ wheels = [
 
 [[package]]
 name = "tree-sitter-sh"
-version = "0.34.2"
+version = "0.34.3"
 source = { editable = "." }
 
 [package.dev-dependencies]
